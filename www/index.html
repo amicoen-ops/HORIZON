@@ -3275,17 +3275,38 @@ PH.alertMute={}; PH.alertSeen={};
 PH.flags={};
 PH.alertFlag=(k,l)=>l==='C' && !/^(tawsc|terrup|terrfloor)$/.test(k||'');
 PH.flagOpen=function(f,on){ clearTimeout(f.t); f.open=on; f.d.classList.toggle('open',on); f.d.setAttribute('aria-expanded',on?'true':'false'); if(on) f.t=setTimeout(()=>PH.flagOpen(f,false),3000); };
-PH.flag=function(key,text){
-  const box=el('phFlags'); if(!box) return; const sig=String(text).replace(/[\d.,]+/g,''); let f=PH.flags[key];
+PH.flag=function(key,text,chiusa){
+  // la stessa bandierina si riapre solo se cambia il messaggio, non i numeri né il «TRA 30 SECONDI → TRA 1 MINUTO» del conto alla rovescia
+  const box=el('phFlags'); if(!box) return; const sig=String(text).replace(/^TRA [^:]*:\s*/,'').replace(/[\d.,]+/g,''); let f=PH.flags[key];
   if(!f){ const d=document.createElement('button'); d.type='button'; d.className='ph-flag'; box.append(d); f=PH.flags[key]={d,key,sig:null,open:false}; d.onclick=ev=>{ ev.stopPropagation(); PH.flagOpen(f,!f.open); PH.act&&PH.act('bandierina '+key); }; }
   f.seen=Date.now(); f.d.textContent=text; f.d.setAttribute('aria-label',text);
-  if(f.sig!==sig){ f.sig=sig; PH.flagOpen(f,true); }
+  if(f.sig!==sig){ f.sig=sig; if(!chiusa) PH.flagOpen(f,true); }
 };
 setInterval(()=>{ const now=Date.now(); for(const k in PH.flags){ const f=PH.flags[k]; if(now-f.seen>5000){ clearTimeout(f.t); f.d.remove(); delete PH.flags[k]; } } },1000);
+// ---- avvisi gialli a scelta del pilota (Impostazioni › Avvisi) ----
+// Valgono SOLO per i gialli informativi a bandierina (spazi aerei, tramonto, limite VDS, terreno non disponibile).
+// Rossi e gialli di terreno al centro non cambiano mai. vis: 'apri' (escono dal bordo), 'linguetta' (solo la linguetta,
+// il messaggio si apre toccandola), 'no' (niente sullo schermo); pausa: secondi minimi tra due bandierine che si aprono e
+// tra due gialli detti a voce; voce: gialli anche a voce; finale: niente gialli (né schermo né voce) in base e in finale.
+PH.avvDef={vis:'apri',pausa:0,voce:true,finale:true};
+PH.avv=Object.assign({},PH.avvDef,lsGet('ia517p_avvgialli',{}));
+PH.avvSet=function(k,v){ PH.avv[k]=v; lsSet('ia517p_avvgialli',PH.avv); PH.act&&PH.act('avvisi gialli: '+k+'='+v);
+  if(k==='vis'&&v==='no') for(const x in PH.flags){ const f=PH.flags[x]; clearTimeout(f.t); f.d.remove(); delete PH.flags[x]; } };
+PH.avvTxt=()=>({apri:'SI APRONO',linguetta:'SOLO LINGUETTA',no:'NASCOSTI'})[PH.avv.vis]||'SI APRONO';
+// base e finale del circuito del campo di destinazione: il momento in cui un giallo distrae di più
+PH.inFinale=function(){ try{ return !!(NAV.app && NAV.app.idx>=2 && PH.inVolo()); }catch(e){ return false; } };
 PH.alert=function(key,level,text,every){
   const now=Date.now(), last=PH.alerts[key]||0; PH.alertSeen[key]=now;
   const m=PH.alertMute[key]; if(m && (m===true || now<m)) return;
-  if(PH.alertFlag(key,level)) PH.flag(key,text); else PH.showAlert(level,text,key);
+  const giallo=PH.alertFlag(key,level), A=PH.avv, pausa=(+A.pausa||0)*1000;
+  if(giallo){
+    if(A.finale && PH.inFinale()) return;                       // in base e in finale: silenzio sui gialli informativi
+    if(A.vis!=='no'){ const apre=A.vis==='apri' && now-(PH.avvOpenT||0)>=pausa && !(PH.flags[key]&&PH.flags[key].open);
+      const f0=PH.flags[key], prima=f0&&f0.open; PH.flag(key,text,!apre); if(apre && PH.flags[key] && PH.flags[key].open && !prima) PH.avvOpenT=now; }
+    if(!A.voce) return;
+    if(now-last<Math.max(every||60000,pausa) || now-(PH.avvSayT||0)<pausa) return;
+    PH.avvSayT=now;
+  } else PH.showAlert(level,text,key);
   if(now-last<(every||60000)) return;
   PH.alerts[key]=now; PH.say(text,level==='W'); PH.buzz(level==='W'?[300,100,300,100,300]:[150,80,150]);
 };
@@ -3929,6 +3950,11 @@ PH.renderImp=function(){
   <section><h3>Avvisi</h3>
     <label class="ph-chk"><input type="checkbox" id="phVoice" ${on(PH.voice)}> Voce (pista, circuito, terreno, spazi aerei, tramonto)</label>
     <label class="ph-chk"><input type="checkbox" id="phVib" ${on(PH.vib)}> Vibrazione</label>
+    <p class="ph-sub"><b>Avvisi gialli</b> (spazi aerei, tramonto, limite VDS, terreno non disponibile): come mostrarli. Gli avvisi rossi e quelli di terreno al centro dello schermo non cambiano mai.</p>
+    <div class="ph-seg" id="phAvvVis">${[['apri','Si aprono'],['linguetta','Solo linguetta'],['no','Nascosti']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${PH.avv.vis===v}">${l}</button>`).join('')}</div>
+    <div class="ph-seg" id="phAvvPausa">${[[0,'Pausa: nessuna'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.avv.pausa===v}">${l}</button>`).join('')}</div>
+    <label class="ph-chk"><input type="checkbox" id="phAvvVoce" ${on(PH.avv.voce)}> Avvisi gialli anche a voce</label>
+    <label class="ph-chk"><input type="checkbox" id="phAvvFin" ${on(PH.avv.finale)}> Niente avvisi gialli in base e in finale (né sullo schermo né a voce)</label>
     <p class="ph-sub"><b>Spazi aerei</b>: con quanto anticipo avvisare, con che margine di quota, e quali categorie. Vietati, regolamentati e parchi avvisano sempre.</p>
     <div class="ph-seg" id="phAspAnt">${[[60,'1 min'],[120,'2 min'],[180,'3 min']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.ant===v}">Anticipo ${l}</button>`).join('')}</div>
     <div class="ph-seg" id="phAspBuf">${[[100,'±100 ft'],[300,'±300 ft'],[500,'±500 ft']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.buf===v}">${l}</button>`).join('')}</div>
@@ -4027,6 +4053,10 @@ PH.renderImp=function(){
     el('phBase').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); extra();
     if((PH.base==='igm'||PH.base==='orto') && !(PH.wmsLayers&&PH.wmsLayers[PH.base])) PH.wmsDiscover(PH.base); });
   el('phSplit').onchange=e=>{ PH.splitOn=e.target.checked; lsSet('ia517p_split',PH.splitOn); PH.layout(); };
+  for(const [id,k,num] of [['phAvvVis','vis',false],['phAvvPausa','pausa',true]]) el(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    PH.avvSet(k,num?+b.dataset.v:b.dataset.v); el(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+  el('phAvvVoce').onchange=e=>PH.avvSet('voce',e.target.checked);
+  el('phAvvFin').onchange=e=>PH.avvSet('finale',e.target.checked);
   el('phVoice').onchange=e=>{ PH.voice=e.target.checked; lsSet('ia517p_voice',PH.voice); };
   el('phRadioOn').onchange=e=>{ if(PH.radioSet) PH.radioSet(e.target.checked); };
   el('phFreqGo').onclick=()=>{ if(PH.freqOpen) PH.freqOpen(); };
@@ -4701,7 +4731,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
-  ["1.0.207","Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
+  ["1.0.207","Avvisi gialli a scelta (Impostazioni › Avvisi, e in volo dal tasto AVVISI GIALLI): si aprono dal bordo, solo la linguetta (il messaggio si legge toccandola) oppure nascosti; una pausa minima tra due avvisi gialli (30 s, 1, 2 o 5 minuti); a voce sì o no. Di serie niente avvisi gialli in base e in finale, né sullo schermo né a voce. Lo stesso spazio aereo non riapre più la bandierina a ogni passo del conto alla rovescia. Rossi e gialli di terreno al centro restano sempre come prima. Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
   ["1.0.206","HORIZON 2: ora controlla davvero se c'è una versione nuova e la fa scaricare da Info. Prima non controllava niente e scriveva comunque «Hai l'ultima versione», quindi restava ferma."],
   ["1.0.205","Diario di volo: «Importa GPX». Una traccia registrata da un'altra app (SkyDemon, orologio, GPS) entra nel diario come volo, con decollo e atterraggio riconosciuti come dal vivo. Serve a rimettere un volo che HORIZON non ha registrato."],
   ["1.0.204","Orizzonte con il motore acceso: le vibrazioni non lo fanno più andare alla deriva. Prima il tremolio di accelerometro e giroscopio faceva scartare la correzione dell'orizzonte, che restava affidato al solo giroscopio e scivolava di molti gradi; in volo l'effetto era più forte perché la compensazione di virata moltiplicava il rumore per la velocità. Ora la correzione usa valori mediati su 0,2 secondi, senza perdere prontezza. Anche LIVELLA prende la gravità da una media di 2 secondi: con il motore acceso non viene più storta."],
