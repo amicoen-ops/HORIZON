@@ -2471,7 +2471,7 @@ OBST.length=0;                                           // ostacoli sintetici: 
 // ---- app installata (APK Capacitor): funzioni native al posto di quelle del browser ----
 PH.native=(()=>{ const C=window.Capacitor; if(!C||!C.isNativePlatform||!C.isNativePlatform()) return null;
   const P=n=>{ try{ return (C.Plugins&&C.Plugins[n])||C.registerPlugin(n); }catch(e){ return null; } };
-  return {tts:P('TextToSpeech'),awake:P('KeepAwake'),fs:P('Filesystem'),share:P('Share'),http:P('CapacitorHttp'),glo:P('GloSerial'),compass:P('Compass'),baro:P('Barometro'),upd:P('Updater')}; })();
+  return {tts:P('TextToSpeech'),awake:P('KeepAwake'),fs:P('Filesystem'),share:P('Share'),http:P('CapacitorHttp'),glo:P('GloSerial'),compass:P('Compass'),baro:P('Barometro'),upd:P('Updater'),reg:P('Registro')}; })();
 PH.wmsBlocked=!PH.native && location.protocol==='https:';     // IGM e ortofoto (solo http): dal browser in https non si caricano
 // ---- voce e vibrazione ----
 PH.say=function(text,urgent){
@@ -2831,6 +2831,7 @@ PH.onPos=function(p){
     speed:c.speed,heading:c.heading,acc:c.accuracy,t:p.timestamp||Date.now(),recv:Date.now()};
   PH.phoneFix=fx;
   PH.fixIn(fx);
+  if(!PH._bgTry && PH.bgAvvia){ PH._bgTry=1; PH.bgAvvia(); }   // il GPS risponde, quindi il permesso c'è: si accende il registro a schermo spento
 };
 // fonti di posizione: GPS del telefono, Garmin GLO 2 e (HORIZON 2) orologio Garmin. Ognuna dice la sua precisione in metri:
 // in «Automatica» si usa la più precisa tra quelle che danno la posizione adesso. Per non saltare da una all'altra si cambia
@@ -2971,7 +2972,9 @@ PH.applyForecast=function(){
 
 // ---- diario di volo ----
 PH.logFix=function(gs,tFix){
+  if(PH.bgBusy) return;                               // si stanno rimettendo nel diario i punti registrati a schermo spento: prima quelli
   const now=tFix||Date.now(), kmh=gs*3.6;
+  if(!PH.sim && !PH.demo && now-(PH._bgW||0)>10000){ PH._bgW=now; lsSet('ia517p_bg_last',now); }   // fin qui il volo l'ha visto l'app dal vivo
   if(!PH.flight){
     if(kmh>55){ if(!PH.fastSince) PH.fastSince=now; } else PH.fastSince=0;
     if(PH.fastSince && now-PH.fastSince>=5000){
@@ -2996,16 +2999,73 @@ PH.logFix=function(gs,tFix){
 PH.saveFlight=function(){ try{ if(PH.flight) localStorage.setItem('ia517p_curflight',JSON.stringify(PH.flight)); }catch(e){} };
 // Un volo rimasto a metà (app chiusa o addormentata in volo e riaperta tardi) NON si butta: va nel diario fino all'ultimo punto
 // registrato, segnato «interrotto». Prima, se l'app si riapriva dopo più di 15 minuti, il volo spariva senza traccia.
-PH.closePartial=function(F_){
+PH.closePartial=function(F_,completo){
   if(!F_||!Array.isArray(F_.pts)||F_.pts.length<2){ if(PH.flight===F_) PH.flight=null; try{ localStorage.removeItem('ia517p_curflight'); }catch(e){} return false; }
   const u=F_.pts[F_.pts.length-1]; if(PH.flight===F_) PH.flight=null;
   try{ localStorage.removeItem('ia517p_curflight'); }catch(e){}
   let to=''; try{ const near=FIELDS.map(x=>({x,d:distBrg({lat:u[0],lon:u[1]},x).d})).sort((a,b)=>a.d-b.d)[0]; if(near&&near.d<3000) to=near.x.short; }catch(e){}
-  F_.end=u[3]; F_.to=to; F_.parziale=true; lsSet('ia517p_lastland',u[3]);
+  F_.end=u[3]; F_.to=to; if(completo) delete F_.parziale; else F_.parziale=true; lsSet('ia517p_lastland',u[3]);
   PH.trkPut(F_.start,F_.pts).then(ok=>{ const book=lsGet('ia517p_logbook',[]); if(book.some(b=>b.start===F_.start)) return;
     const e=Object.assign({},F_); delete e.pts; e.trk=ok?F_.pts.length:0; book.unshift(e); book.sort((a,b)=>b.start-a.start);
     lsSet('ia517p_logbook',book.slice(0,200)); PH.trkPrune(book); PH.renderLog&&PH.renderLog(); });
-  PH.act&&PH.act('volo interrotto salvato nel diario'); return true; };
+  PH.act&&PH.act(completo?'volo registrato a schermo spento salvato nel diario':'volo interrotto salvato nel diario'); return true; };
+// ---- VOLO A SCHERMO SPENTO (solo app Android) ----
+// Spegnendo lo schermo con il tasto del telefono Android ferma la pagina: niente GPS, niente diario. Il servizio nativo
+// «Registro» (RegistroVoloService.java, notifica fissa «HORIZON registra il volo») tiene acceso il GPS e scrive un punto
+// ogni 2 s. Quando l'app torna davanti, PH.bgMerge rimette quei punti nel diario con le stesse regole del volo dal vivo:
+// decollo oltre 55 km/h per 5 s, atterraggio sotto 20 km/h per 30 s, buco di oltre 5 minuti da fermo = volo interrotto.
+PH.bgOn=lsGet('ia517p_bgrec',true);
+PH.bgOk=()=>!!(PH.native&&PH.native.reg);
+PH.bgAvvia=function(){ if(!PH.bgOk()||!PH.bgOn||PH.demo||PH.sim) return;
+  PH.native.reg.avvia().then(()=>{ PH.bgErr=''; if(!PH.bgSu){ PH.bgSu=true; PH.act&&PH.act('registro a schermo spento acceso'); } })
+    .catch(e=>{ PH.bgErr=String(e&&e.message||e); }); };
+PH.bgFerma=function(){ if(PH.bgOk()) PH.native.reg.ferma().catch(()=>{}); PH.bgSu=false; };
+// funzione pura (si prova in Node): punti [t, lat, lon, quota m dal GPS o null, velocità m/s, precisione m] → volo aggiornato
+// stato={flight, fs (inizio dei 5 s veloci), sl (inizio dei 30 s lenti)}; ritorna gli eventi: 'decollo', 'atterrato', 'buco'
+PH.bgStep=function(st,p,altFt,near){
+  const t=p[0], kmh=(p[4]||0)*3.6, ev=[];
+  if(!(p[5]<=60)) return ev;                          // punto troppo impreciso (o senza precisione): si salta
+  if(!st.flight){
+    if(kmh>55){ if(!st.fs) st.fs=t; } else st.fs=0;
+    if(st.fs && t-st.fs>=5000){ const n=near(p[1],p[2]); st.flight={start:t,from:n||'',pts:[],maxFt:0,dist:0,ac:st.ac||''}; st.fs=0; st.sl=0; ev.push('decollo'); }
+  }
+  const F_=st.flight; if(!F_) return ev;
+  const last=F_.pts[F_.pts.length-1];
+  if(last && t-last[3]>300000 && kmh<20){ ev.push('buco'); return ev; }   // buco lungo e adesso fermo: chi chiama chiude il volo come «interrotto»
+  if(!last || t-last[3]>=2000){
+    if(last) F_.dist+=distBrg({lat:last[0],lon:last[1]},{lat:p[1],lon:p[2]}).d;
+    const a=altFt==null?(last?last[2]:0):Math.round(altFt);
+    F_.pts.push([+p[1].toFixed(6),+p[2].toFixed(6),a,t,Math.round(kmh)]);
+    F_.maxFt=Math.max(F_.maxFt,a);
+  }
+  if(kmh<20){ if(!st.sl) st.sl=t; if(t-st.sl>=30000){ st.sl=0; ev.push('atterrato'); } } else st.sl=0;
+  return ev; };
+PH.bgMerge=async function(){
+  if(!PH.bgOk()||PH.bgBusy||PH.demo||PH.sim) return 0;
+  PH.bgBusy=true; let n=0, chiusi=0, interrotti=0;
+  try{
+    const F0=PH.flight, l0=F0&&F0.pts&&F0.pts[F0.pts.length-1];
+    const dopo=Math.max(lsGet('ia517p_bg_last',0)||0, l0?l0[3]:0);
+    const r=await PH.native.reg.leggi({dopo}); const pts=(r&&r.pts)||[];
+    const near=(la,lo)=>{ try{ const x=FIELDS.map(f=>({f,d:distBrg({lat:la,lon:lo},f).d})).sort((a,b)=>a.d-b.d)[0]; return x&&x.d<3000?x.f.short:''; }catch(e){ return ''; } };
+    const ofs=(PH.altOfsBy&&PH.altOfsBy.phone)||0;
+    const st={flight:PH.flight,fs:0,sl:0,ac:(PH.ac&&PH.ac.reg)||''};
+    let tMax=dopo;
+    for(const p of pts){
+      if(!Array.isArray(p)||!(p[0]>dopo)) continue;
+      tMax=Math.max(tMax,p[0]); n++;
+      const altFt=(p[3]==null||p[3]!==p[3])?null:(p[3]-PH.geoid+ofs)*3.28084;
+      const ev=PH.bgStep(st,p,altFt,near);
+      if(ev.includes('buco')){ PH.flight=st.flight; if(PH.closePartial(st.flight,false)) interrotti++; st.flight=null; st.sl=0; PH.bgStep(st,p,altFt,near); }
+      if(ev.includes('atterrato')){ PH.flight=st.flight; if(PH.closePartial(st.flight,true)) chiusi++; st.flight=null; }
+    }
+    PH.flight=st.flight; if(PH.flight){ NAV.airborne=true; PH.saveFlight(); }
+    if(tMax>dopo){ lsSet('ia517p_bg_last',tMax); PH._bgW=tMax; await PH.native.reg.svuota({fino:tMax}); }
+    if(n) PH.act&&PH.act(`schermo spento: ${n} punti nel diario`+(chiusi?`, ${chiusi} voli completi`:'')+(interrotti?`, ${interrotti} interrotti`:''));
+    if(chiusi||interrotti) setTimeout(()=>{ try{ toast(chiusi?'VOLO A SCHERMO SPENTO SALVATO NEL DIARIO':'VOLO INTERROTTO SALVATO NEL DIARIO'); }catch(e){} },2000);
+  }catch(e){ PH.logErr&&PH.logErr('registro a schermo spento: '+(e&&e.message||e)); }
+  finally{ PH.bgBusy=false; }
+  return n; };
 PH.endFlight=function(tEnd){
   const F_=PH.flight; if(!F_) return;
   // carburante corretto a mano: all'atterraggio resta il residuo (prima tornava al valore impostato, senza il consumo del volo)
@@ -3215,17 +3275,50 @@ PH.alertMute={}; PH.alertSeen={};
 PH.flags={};
 PH.alertFlag=(k,l)=>l==='C' && !/^(tawsc|terrup|terrfloor)$/.test(k||'');
 PH.flagOpen=function(f,on){ clearTimeout(f.t); f.open=on; f.d.classList.toggle('open',on); f.d.setAttribute('aria-expanded',on?'true':'false'); if(on) f.t=setTimeout(()=>PH.flagOpen(f,false),3000); };
-PH.flag=function(key,text){
-  const box=el('phFlags'); if(!box) return; const sig=String(text).replace(/[\d.,]+/g,''); let f=PH.flags[key];
+PH.flag=function(key,text,chiusa){
+  // la stessa bandierina si riapre solo se cambia il messaggio, non i numeri né il «TRA 30 SECONDI → TRA 1 MINUTO» del conto alla rovescia
+  const box=el('phFlags'); if(!box) return; const sig=String(text).replace(/^TRA [^:]*:\s*/,'').replace(/[\d.,]+/g,''); let f=PH.flags[key];
   if(!f){ const d=document.createElement('button'); d.type='button'; d.className='ph-flag'; box.append(d); f=PH.flags[key]={d,key,sig:null,open:false}; d.onclick=ev=>{ ev.stopPropagation(); PH.flagOpen(f,!f.open); PH.act&&PH.act('bandierina '+key); }; }
   f.seen=Date.now(); f.d.textContent=text; f.d.setAttribute('aria-label',text);
-  if(f.sig!==sig){ f.sig=sig; PH.flagOpen(f,true); }
+  if(f.sig!==sig){ f.sig=sig; if(!chiusa) PH.flagOpen(f,true); }
 };
 setInterval(()=>{ const now=Date.now(); for(const k in PH.flags){ const f=PH.flags[k]; if(now-f.seen>5000){ clearTimeout(f.t); f.d.remove(); delete PH.flags[k]; } } },1000);
+// ---- avvisi gialli a scelta del pilota (Impostazioni › Avvisi) ----
+// Valgono SOLO per i gialli informativi a bandierina (spazi aerei, tramonto, limite VDS, terreno non disponibile).
+// Rossi e gialli di terreno al centro non cambiano mai. vis: 'apri' (escono dal bordo), 'linguetta' (solo la linguetta,
+// il messaggio si apre toccandola), 'no' (niente sullo schermo); pausa: secondi minimi tra due bandierine che si aprono e
+// tra due gialli detti a voce; voce: gialli anche a voce; finale: niente gialli (né schermo né voce) in base e in finale.
+PH.avvDef={vis:'apri',pausa:0,voce:true,finale:true,campo:true};
+PH.avv=Object.assign({},PH.avvDef,lsGet('ia517p_avvgialli',{}));
+PH.avvSet=function(k,v){ PH.avv[k]=v; lsSet('ia517p_avvgialli',PH.avv); PH.act&&PH.act('avvisi gialli: '+k+'='+v);
+  if(k==='vis'&&v==='no') for(const x in PH.flags){ const f=PH.flags[x]; clearTimeout(f.t); f.d.remove(); delete PH.flags[x]; } };
+PH.avvTxt=()=>({apri:'SI APRONO',linguetta:'SOLO LINGUETTA',no:'NASCOSTI'})[PH.avv.vis]||'SI APRONO';
+// base e finale del circuito del campo di destinazione: il momento in cui un giallo distrae di più
+PH.inFinale=function(){ try{ return !!(NAV.app && NAV.app.idx>=2 && PH.inVolo()); }catch(e){ return false; } };
+// vicino a un campo qualunque (entro 4 km) e a meno di 1000 ft sopra di lui: decollo, circuito o atterraggio anche senza
+// destinazione impostata. Quota sul campo dalla sua quota nota, altrimenti dal terreno sotto l'aereo. Ricalcolato ogni 2 s.
+PH.CAMPO_KM=4; PH.CAMPO_FT=1000;
+PH.vicinoCampo=function(){ const now=Date.now(); if(PH._vcT && now-PH._vcT<2000) return PH._vc; PH._vcT=now; PH._vc=false;
+  try{ if(!PH.inVolo() || !S.gpsReal || lost('gps')) return false;
+    const dLat=PH.CAMPO_KM/110.5, dLon=PH.CAMPO_KM/(111.3*Math.cos(S.lat*D2R)); let best=null, bd=1e9;
+    for(const f of FIELDS){ if(Math.abs(f.lat-S.lat)>dLat || Math.abs(f.lon-S.lon)>dLon) continue; const d=distBrg(S,f).d; if(d<bd){ bd=d; best=f; } }
+    if(!best || bd>PH.CAMPO_KM*1000) return false;
+    let sopra; if(best.elft!=null) sopra=S.alt-best.elft; else { const ac=enu(S.lat,S.lon), z=terrain(ac.E,ac.N); if(!(z===z)) return false; sopra=S.alt-z/FT2M; }
+    PH._vc=sopra<PH.CAMPO_FT; PH._vcF=best.short; }catch(e){ PH._vc=false; }
+  return PH._vc; };
 PH.alert=function(key,level,text,every){
   const now=Date.now(), last=PH.alerts[key]||0; PH.alertSeen[key]=now;
   const m=PH.alertMute[key]; if(m && (m===true || now<m)) return;
-  if(PH.alertFlag(key,level)) PH.flag(key,text); else PH.showAlert(level,text,key);
+  const giallo=PH.alertFlag(key,level), A=PH.avv, pausa=(+A.pausa||0)*1000;
+  if(giallo){
+    if(A.finale && PH.inFinale()) return;                       // in base e in finale: silenzio sui gialli informativi
+    if(A.campo && PH.vicinoCampo()) return;                     // vicino a un campo sotto i 1000 ft (decollo, circuito, atterraggio)
+    if(A.vis!=='no'){ const apre=A.vis==='apri' && now-(PH.avvOpenT||0)>=pausa && !(PH.flags[key]&&PH.flags[key].open);
+      const f0=PH.flags[key], prima=f0&&f0.open; PH.flag(key,text,!apre); if(apre && PH.flags[key] && PH.flags[key].open && !prima) PH.avvOpenT=now; }
+    if(!A.voce) return;
+    if(now-last<Math.max(every||60000,pausa) || now-(PH.avvSayT||0)<pausa) return;
+    PH.avvSayT=now;
+  } else PH.showAlert(level,text,key);
   if(now-last<(every||60000)) return;
   PH.alerts[key]=now; PH.say(text,level==='W'); PH.buzz(level==='W'?[300,100,300,100,300]:[150,80,150]);
 };
@@ -3869,6 +3962,12 @@ PH.renderImp=function(){
   <section><h3>Avvisi</h3>
     <label class="ph-chk"><input type="checkbox" id="phVoice" ${on(PH.voice)}> Voce (pista, circuito, terreno, spazi aerei, tramonto)</label>
     <label class="ph-chk"><input type="checkbox" id="phVib" ${on(PH.vib)}> Vibrazione</label>
+    <p class="ph-sub"><b>Avvisi gialli</b> (spazi aerei, tramonto, limite VDS, terreno non disponibile): come mostrarli. Gli avvisi rossi e quelli di terreno al centro dello schermo non cambiano mai.</p>
+    <div class="ph-seg" id="phAvvVis">${[['apri','Si aprono'],['linguetta','Solo linguetta'],['no','Nascosti']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${PH.avv.vis===v}">${l}</button>`).join('')}</div>
+    <div class="ph-seg" id="phAvvPausa">${[[0,'Pausa: nessuna'],[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.avv.pausa===v}">${l}</button>`).join('')}</div>
+    <label class="ph-chk"><input type="checkbox" id="phAvvVoce" ${on(PH.avv.voce)}> Avvisi gialli anche a voce</label>
+    <label class="ph-chk"><input type="checkbox" id="phAvvFin" ${on(PH.avv.finale)}> Niente avvisi gialli in base e in finale (né sullo schermo né a voce)</label>
+    <label class="ph-chk"><input type="checkbox" id="phAvvCampo" ${on(PH.avv.campo)}> Niente avvisi gialli vicino a qualunque campo (entro 4 km) sotto i 1000 ft sul campo: decollo, circuito e atterraggio anche senza destinazione</label>
     <p class="ph-sub"><b>Spazi aerei</b>: con quanto anticipo avvisare, con che margine di quota, e quali categorie. Vietati, regolamentati e parchi avvisano sempre.</p>
     <div class="ph-seg" id="phAspAnt">${[[60,'1 min'],[120,'2 min'],[180,'3 min']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.ant===v}">Anticipo ${l}</button>`).join('')}</div>
     <div class="ph-seg" id="phAspBuf">${[[100,'±100 ft'],[300,'±300 ft'],[500,'±500 ft']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.buf===v}">${l}</button>`).join('')}</div>
@@ -3886,7 +3985,7 @@ PH.renderImp=function(){
     <p class="ph-sub">Simula un volo attorno alla Carolina, per provare menu, rotte e circuito a casa. Con il dimostrativo acceso i sensori sono ignorati.</p>
     <div class="ph-btns"><button class="ph-btn ${PH.demo?'':'pri'}" id="phDemo">${PH.demo?'Torna ai sensori del telefono':'Avvia volo dimostrativo'}</button></div>
   </section>
-  <section><h3>Diario di volo</h3><div id="phLog"></div></section>
+  <section><h3>Diario di volo</h3>${PH.bgOk()?`<label class="ph-chk"><input type="checkbox" id="phBgRec" ${PH.bgOn?'checked':''}> Registra il volo anche a schermo spento: con la notifica «HORIZON registra il volo» il GPS resta acceso quando spegni lo schermo con il tasto del telefono, e il volo va intero nel diario. Si ferma da solo 20 minuti dopo l'atterraggio, a app chiusa.</label>`:''}<div id="phLog"></div></section>
   <section><h3>Info</h3><div class="ph-btns"><button class="ph-btn" id="phToInfo">Versione, aggiornamenti, segnalazioni, crediti</button></div></section>
   <section><h3>Avvertenza</h3><p class="ph-sub">Strumento sperimentale per la consapevolezza della situazione, non certificato. Assetto dai sensori del telefono, velocità e quota dal GPS: nessuna velocità indicata vera, nessun altimetro barometrico. In volo valgono gli strumenti di bordo, la vista fuori, la manica a vento e la radio.</p></section>`;
   const stat=()=>{ const s=PH.status(); el('phImpStat').innerHTML=s.rows.map(([c,a,b])=>`<div class="ph-row"><span><i class="dot ${c}"></i>${a}</span><small>${b}</small></div>`).join(''); };
@@ -3907,6 +4006,7 @@ PH.renderImp=function(){
   el('phLevelGnd').onclick=()=>{ const v=Math.max(0,Math.min(25,+el('phGp').value||0)); if(PH.level(v)){ try{ if(PH.ac){ PH.ac.gpitch=v; PH.acSave&&PH.acSave(); } }catch(e){} stat(); } };
   el('phMountReset').onclick=()=>{ PH.resetMount(); stat(); };
   el('phBaro').onchange=()=>{ PH.baro.on=el('phBaro').checked; lsSet('ia517p_baro',PH.baro.on); PH.baro.ofs=null; PH.vario.h=NaN; el('phBaroTxt').innerHTML=PH.baroTxt(); };
+  if(el('phBgRec')) el('phBgRec').onchange=e=>{ PH.bgOn=e.target.checked; lsSet('ia517p_bgrec',PH.bgOn); if(PH.bgOn) PH.bgAvvia(); else PH.bgFerma(); };
   el('phGeo').onchange=()=>{ const v=+el('phGeo').value; if(v>-110&&v<90){ PH.geoid=v; lsSet('ia517p_geoid',v); PH.vario.h=NaN; } };
   PH.acSectionWire&&PH.acSectionWire();
   el('phTq').querySelectorAll('button').forEach(b=>b.onclick=()=>{ PH.terrQ=b.dataset.q; lsSet('ia517p_terrq',PH.terrQ); el('phTq').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); PH.tqNow(); });
@@ -3966,6 +4066,11 @@ PH.renderImp=function(){
     el('phBase').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); extra();
     if((PH.base==='igm'||PH.base==='orto') && !(PH.wmsLayers&&PH.wmsLayers[PH.base])) PH.wmsDiscover(PH.base); });
   el('phSplit').onchange=e=>{ PH.splitOn=e.target.checked; lsSet('ia517p_split',PH.splitOn); PH.layout(); };
+  for(const [id,k,num] of [['phAvvVis','vis',false],['phAvvPausa','pausa',true]]) el(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    PH.avvSet(k,num?+b.dataset.v:b.dataset.v); el(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+  el('phAvvVoce').onchange=e=>PH.avvSet('voce',e.target.checked);
+  el('phAvvFin').onchange=e=>PH.avvSet('finale',e.target.checked);
+  el('phAvvCampo').onchange=e=>PH.avvSet('campo',e.target.checked);
   el('phVoice').onchange=e=>{ PH.voice=e.target.checked; lsSet('ia517p_voice',PH.voice); };
   el('phRadioOn').onchange=e=>{ if(PH.radioSet) PH.radioSet(e.target.checked); };
   el('phFreqGo').onclick=()=>{ if(PH.freqOpen) PH.freqOpen(); };
@@ -4345,11 +4450,18 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
   PH.wakeLock(); document.addEventListener('visibilitychange',()=>{ PH.perf.lastRaf=0; if(!document.hidden) PH.wakeLock(); });
   document.addEventListener('pointerdown',()=>{ if(!PH.wake) PH.wakeLock(); },{passive:true});
   // volo interrotto (app chiusa o telefono riavviato in volo): si riprende
+  // Con il registro a schermo spento (app Android) prima si rimettono nel diario i punti registrati mentre l'app era chiusa:
+  // il volo può essere continuato, o finito, intanto. Solo dopo si giudica se è rimasto a metà.
   const cur=lsGet('ia517p_curflight',null);
-  if(cur && cur.pts && cur.pts.length && Date.now()-cur.pts[cur.pts.length-1][3]<15*60000){ PH.flight=cur; NAV.airborne=true; }
-  else if(cur && cur.pts){ if(PH.closePartial(cur)) setTimeout(()=>{ try{ toast('VOLO INTERROTTO SALVATO NEL DIARIO'); }catch(e){} },2500); }
-  // l'app va in secondo piano o lo schermo si spegne: si salva subito il volo in corso
-  for(const ev of ['visibilitychange','pagehide']) addEventListener(ev,()=>{ if(ev==='pagehide'||document.hidden) PH.saveFlight(); });
+  const riprendi=()=>{ const c=PH.flight;
+    if(c && c.pts && c.pts.length && Date.now()-c.pts[c.pts.length-1][3]>=15*60000){ if(PH.closePartial(c)) setTimeout(()=>{ try{ toast('VOLO INTERROTTO SALVATO NEL DIARIO'); }catch(e){} },2500); }
+    else if(c && !(c.pts&&c.pts.length)){ PH.flight=null; } };
+  if(cur && cur.pts){ PH.flight=cur; NAV.airborne=true; }
+  if(PH.bgOk()&&PH.bgOn){ PH.bgMerge().then(()=>{ riprendi(); PH.bgAvvia(); }); } else riprendi();
+  // l'app va in secondo piano o lo schermo si spegne: si salva subito il volo in corso; quando torna, si recuperano i punti
+  // registrati intanto dal servizio e lo si riaccende (Android può averlo fermato)
+  for(const ev of ['visibilitychange','pagehide']) addEventListener(ev,()=>{ if(ev==='pagehide'||document.hidden) PH.saveFlight();
+    else if(ev==='visibilitychange' && PH.bgOk() && PH.bgOn) PH.bgMerge().then(()=>PH.bgAvvia()); });
   // si parte con i sensori veri: finché non arrivano, le bandierine rosse lo dicono
   S.auto=false; el('auto').checked=false; LIVE.any=true;
   if(window.speechSynthesis) try{ speechSynthesis.getVoices(); }catch(e){}
@@ -4633,6 +4745,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.207","Avvisi gialli a scelta (Impostazioni › Avvisi, e in volo dal tasto AVVISI GIALLI): si aprono dal bordo, solo la linguetta (il messaggio si legge toccandola) oppure nascosti; una pausa minima tra due avvisi gialli (30 s, 1, 2 o 5 minuti); a voce sì o no. Di serie niente avvisi gialli in base e in finale, e vicino a qualunque campo (entro 4 km) sotto i 1000 ft: decollo, circuito e atterraggio anche senza destinazione impostata. Lo stesso spazio aereo non riapre più la bandierina a ogni passo del conto alla rovescia. Rossi e gialli di terreno al centro restano sempre come prima. Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
   ["1.0.206","HORIZON 2: ora controlla davvero se c'è una versione nuova e la fa scaricare da Info. Prima non controllava niente e scriveva comunque «Hai l'ultima versione», quindi restava ferma."],
   ["1.0.205","Diario di volo: «Importa GPX». Una traccia registrata da un'altra app (SkyDemon, orologio, GPS) entra nel diario come volo, con decollo e atterraggio riconosciuti come dal vivo. Serve a rimettere un volo che HORIZON non ha registrato."],
   ["1.0.204","Orizzonte con il motore acceso: le vibrazioni non lo fanno più andare alla deriva. Prima il tremolio di accelerometro e giroscopio faceva scartare la correzione dell'orizzonte, che restava affidato al solo giroscopio e scivolava di molti gradi; in volo l'effetto era più forte perché la compensazione di virata moltiplicava il rumore per la velocità. Ora la correzione usa valori mediati su 0,2 secondi, senza perdere prontezza. Anche LIVELLA prende la gravità da una media di 2 secondi: con il motore acceso non viene più storta."],

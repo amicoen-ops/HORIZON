@@ -48,7 +48,8 @@ L'app è gratuita.
 
 ## Bluetooth e permessi
 
-- **Posizione precisa**: serve per GPS, mappa, navigazione e avvisi. L'app la usa solo mentre è aperta, mai in background.
+- **Posizione precisa**: serve per GPS, mappa, navigazione e avvisi. L'app la usa mentre è aperta. Sull'app Android, se spegni lo schermo con il tasto del telefono, continua a usarla solo per registrare il volo nel diario, sempre con la notifica visibile «HORIZON registra il volo». Il servizio parte solo con l'app aperta, si ferma da solo 20 minuti dopo l'atterraggio e si spegne in Impostazioni › Diario di volo. I punti restano nel telefono e non escono mai.
+- **Notifiche**: servono solo a mostrare la notifica «HORIZON registra il volo».
 - **Dispositivi nelle vicinanze (Bluetooth)**: serve solo a collegare il GPS esterno che scegli, per esempio un Garmin GLO 2. L'app non cerca e non registra altri dispositivi.
 - **Stato della batteria e del segnale**: l'app legge la carica e la potenza del segnale per mostrarle nella riga di stato. Non escono dal telefono.
 - **WiFi multicast**: serve solo a ricevere il traffico in GDL90 da SafeSky, SkyEcho, PilotAware o Stratux sulla rete locale.
