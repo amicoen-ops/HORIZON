@@ -15,12 +15,16 @@ HORIZON nasce dallo strumento da 80 mm costruito per un Avid Flyer; oggi gestisc
 - **Spazi aerei d'Italia** da openAIP (aggiornati a ogni ciclo AIRAC) con le regole di VDS basico, VDS avanzato e aviazione generale VFR.
 - **Velivoli**: profili con VS0, VS1, VFE, VA, VNO, VNE, VX, VY, planata, avvicinamento, crociera; salita, efficienza, distanze di decollo e atterraggio, vento al traverso; serbatoi e consumi; pesi, bracci e limiti del baricentro; transponder e radio.
 - **Piano di volo** con carburante, carico e centraggio, meteo del modello, METAR e TAF, NOTAM.
-- **Diario di volo** automatico, tracce degli ultimi 50 voli in GPX e KML.
+- **Diario di volo** automatico, tracce degli ultimi 50 voli in GPX e KML. Sull'app Android il volo si registra anche a schermo spento (notifica «HORIZON registra il volo»).
+- **Avvisi gialli a scelta**: si aprono, solo linguetta o nascosti, pausa tra due avvisi, a voce sì o no; di serie zitti in base, in finale e vicino ai campi sotto i 1000 ft. Gli avvisi rossi e di terreno restano sempre.
 - **Garmin GLO 2** via Bluetooth, bussola, voce per gli avvisi, schermo sempre acceso.
+
+## Documentazione delle funzioni
+- [Diario a schermo spento e avvisi gialli a scelta (1.0.207)](docs/funzioni/diario-schermo-spento-e-avvisi-gialli.md)
 
 ## Struttura del repository
 - `www/` — le pagine dell'app (generate da `build_android.py` e copiate con `tools/prepare_www.py`).
-- `android/` — progetto Capacitor; moduli nativi in `android/app/src/main/java/it/amicoen/horizon/` (GLO 2, bussola, firma dell'app e Google Play Billing).
+- `android/` — progetto Capacitor; moduli nativi in `android/app/src/main/java/it/amicoen/horizon/` (GLO 2, bussola, barometro, registro del volo a schermo spento, firma dell'app e Google Play Billing).
 - `.github/workflows/` — compilazione di APK e AAB, collaudo su emulatore Android, pubblicazione del sito.
 - `docs/play/` — scheda del Play Store, immagini e guida alla pubblicazione e a «Offrimi un caffè».
 - `tools/` — script di collaudo, campi da OurAirports, manuale PDF.
@@ -32,6 +36,7 @@ Ogni push su `main` avvia GitHub Actions: l'APK e l'AAB per il Play Store finisc
 - Posizione: GPS del telefono.
 - Sensori di movimento (su iPhone e iPad).
 - Dispositivi nelle vicinanze: solo quando colleghi il Garmin GLO 2.
+- Notifiche (Android 13 e oltre): per vedere la notifica «HORIZON registra il volo». Senza, il volo si registra lo stesso.
 
 **Strumento sperimentale, non certificato**: altimetro, anemometro, vista fuori e radio restano il riferimento. Il pilota in comando è l'unico responsabile del volo.
 

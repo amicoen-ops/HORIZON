@@ -138,7 +138,9 @@ Strumento sperimentale, non certificato e non approvato da EASA o ENAC. Non sost
 - **Gli utenti possono chiedere la cancellazione:** sì, scrivendo a horizonlicenses@gmail.com.
 
 **Autorizzazioni:**
-- **Posizione precisa**: usata solo in primo piano. Non serve la dichiarazione per la posizione in background.
+- **Posizione precisa**: usata in primo piano. Non serve la dichiarazione per la posizione in background: il servizio che registra il volo a schermo spento parte sempre con l'app aperta.
+- **Servizio in primo piano, tipo Posizione** (dalla 1.0.207): da dichiarare in **Contenuti dell'app › Autorizzazioni per i servizi in primo piano**, scegliendo «Posizione». Testo da usare: «Registra la traccia del volo nel diario di volo quando il pilota spegne lo schermo con il tasto del telefono. Il servizio parte con l'app aperta, mostra sempre la notifica "HORIZON registra il volo", si ferma da solo dopo l'atterraggio e si spegne nelle impostazioni». Serve un video corto: app aperta, notifica, schermo spento, volo nel diario. Dettagli in `docs/funzioni/diario-schermo-spento-e-avvisi-gialli.md`.
+- **Notifiche**: solo per la notifica del servizio qui sopra.
 - **Bluetooth (dispositivi nelle vicinanze)**: serve solo a collegare il GPS esterno scelto dall'utente.
 
 ## 5. File in questa cartella
