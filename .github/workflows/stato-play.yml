@@ -1,0 +1,20 @@
+# Legge da Google Play quali canali hanno una versione (solo lettura, non pubblica niente).
+name: Stato su Google Play
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/stato-play.yml", "tools/stato_play.py"]
+permissions:
+  contents: read
+jobs:
+  stato:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-api-python-client google-auth
+      - name: Leggi i canali
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "::error::Manca il secret PLAY_SERVICE_ACCOUNT_JSON"; exit 1; fi
+          python3 tools/stato_play.py
