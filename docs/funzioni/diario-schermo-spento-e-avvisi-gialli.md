@@ -151,3 +151,14 @@ Si usa la quota del campo nell'elenco dei campi. Se manca, si usa il terreno sot
   - nessun errore nella pagina.
 - Compilazione Java: «Compila HORIZON 2» sul ramo è passata.
 - **Da provare sul telefono vero:** la notifica, il registro a schermo spento con un giro reale e il silenzio in finale in volo.
+
+---
+
+## Pubblicazione su Google Play (registro)
+
+- **30/11/2026**: il caricamento automatico della 1.0.207 nei Test interni è stato rifiutato da Google con il messaggio «You must let us know whether your app uses any Foreground Service permissions». Google chiede le dichiarazioni anche per i test interni.
+- **01/12/2026, 9:09**: inviata la dichiarazione **Autorizzazioni di accesso alla posizione** (ACCESS_FINE_LOCATION), pubblicata alle 9:18 (invio n. 12). Funzionalità indicate: Navigazione e Monitoraggio live; motivo della posizione esatta scritto in inglese.
+- **02/12/2026, 15:31**: l'AAB 1.0.207 è stato caricato a mano in Test interni e pubblicato. Solo dopo questo caricamento la pagina dei servizi in primo piano ha mostrato `FOREGROUND_SERVICE_LOCATION`.
+- **02/12/2026**: inviata per la revisione la dichiarazione **Servizi in primo piano › Posizione › Navigazione**, con il video https://youtube.com/shorts/_cPImyx9T1s.
+
+**Da ricordare per le prossime volte:** quando una versione aggiunge un permesso che Google vuole dichiarato, il primo caricamento automatico fallisce. Bisogna caricare l'AAB a mano in Test interni, fare la dichiarazione che compare e poi rilanciare il caricamento automatico.
