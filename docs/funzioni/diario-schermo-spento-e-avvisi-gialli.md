@@ -162,3 +162,5 @@ Si usa la quota del campo nell'elenco dei campi. Se manca, si usa il terreno sot
 - **02/12/2026**: inviata per la revisione la dichiarazione **Servizi in primo piano › Posizione › Navigazione**, con il video https://youtube.com/shorts/_cPImyx9T1s.
 
 **Da ricordare per le prossime volte:** quando una versione aggiunge un permesso che Google vuole dichiarato, il primo caricamento automatico fallisce. Bisogna caricare l'AAB a mano in Test interni, fare la dichiarazione che compare e poi rilanciare il caricamento automatico.
+- **01/12/2026, 17:00**: Google ha concesso l'**accesso alla produzione** (mail «Congratulations! Your app has been granted Google Play production access»).
+- **02/12/2026**: decisione dell'autore. In produzione va la **1.0.207**, non la 206, ma solo dopo la sua prova sul telefono: un giro con lo schermo spento e un atterraggio senza bandierine gialle. Paesi della produzione: **Italia, Francia, Spagna, Svizzera**, gli stessi del test chiuso. Sono salvati in Play Console e verranno inviati insieme alla release.
