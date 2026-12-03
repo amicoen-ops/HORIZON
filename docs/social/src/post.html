@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8">
+<!-- HORIZON · strumento di volo · © 2026 Enrico D'Amico · Tutti i diritti riservati.
+     Grafiche dei post social: post.html?n=1..6&f=q (1080×1080) oppure f=v (1080×1920). Le disegna disegna.js. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:var(--h);background:radial-gradient(1200px 900px at 78% 18%,#16324a 0%,#0b1620 55%,#070d13 100%);color:#eef3f8;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;position:relative}
+.top{position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:18px}
+.top img{width:72px;height:72px;border-radius:18px}
+.top b{font-size:40px;letter-spacing:.14em;font-weight:800}
+.top span{display:block;font-size:20px;color:#8fb4cf;letter-spacing:.08em;margin-top:2px}
+h1{font-size:var(--h1);line-height:1.06;font-weight:800;letter-spacing:-.01em}
+h1 em{font-style:normal;color:#33e1ff}
+p.s{font-size:var(--ps);line-height:1.32;color:#c3d3e0;margin-top:22px}
+.tel{position:absolute;border-radius:54px;border:10px solid #20303e;background:#000;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 2px #3a4f62}
+.tel img{width:100%;display:block}
+.cta{position:absolute;left:64px;display:flex;flex-direction:column;gap:10px}
+.cta b{display:inline-block;background:#33e1ff;color:#06222b;font-size:var(--cta);font-weight:800;padding:16px 30px;border-radius:999px;align-self:flex-start}
+.cta span{font-size:22px;color:#8fb4cf}
+.nota{position:absolute;left:64px;right:64px;bottom:34px;font-size:19px;color:#7f97aa}
+body.q{--h:1080px;--h1:70px;--ps:30px;--cta:30px}
+body.q .txt{position:absolute;left:64px;top:210px;width:520px}
+body.q .tel{right:56px;top:150px;width:400px;height:800px}
+body.q .cta{bottom:96px}
+body.v{--h:1920px;--h1:92px;--ps:38px;--cta:38px}
+body.v .txt{position:absolute;left:64px;right:64px;top:200px}
+body.v .tel{left:240px;top:700px;width:600px;height:900px}
+body.v .cta{bottom:120px;left:64px;right:64px;align-items:center}
+body.v .cta b{align-self:center}
+body.v .nota{text-align:center}
+</style>
+<body><div class="top"><img src="icona.png"><div><b>HORIZON</b><span>STRUMENTO DI VOLO</span></div></div>
+<div class="txt"><h1 id="t"></h1><p class="s" id="s"></p></div>
+<div class="tel"><img id="im"></div>
+<div class="cta"><b>Gratis su Google Play</b><span>Android 14 o più recente · iPhone e iPad dal browser</span></div>
+<div class="nota">Strumento sperimentale, non certificato. Il pilota in comando resta l'unico responsabile del volo.</div>
+<script>
+// ogni post: titolo, sottotitolo, schermata, e quanto scorrere la schermata dentro il telefono (percentuale dall'alto)
+const P={1:['Il telefono diventa <em>strumento di volo</em>','Orizzonte con terreno 3D, mappa, rotte, spazi aerei e meteo. Per ultraleggeri e VFR.','sch-semplice.png',-10],
+2:['Il terreno davanti a te, <em>in 3D</em>','Le montagne vere nell\'orizzonte, e un avviso se il margine scende troppo.','sch-pfd.png',-3],
+3:['Disegni la rotta <em>con il dito</em>','«Calcola rotta» aggira le zone vietate per il tuo tipo di volo: VDS basico, VDS avanzato o VFR.','sch-piano.png',-42],
+4:['Funziona <em>senza internet</em>','Carta VFR, terreno, spazi aerei, rotte e campi restano sul telefono.','sch-pfd.png',-3],
+5:['Un vario che <em>non balla</em>','Barometro del telefono e GPS insieme: vario pronto e pulito, quota agganciata al GPS.','sch-pfd.png',-3],
+6:['L\'hai provato? <em>Dimmi com\'è</em>','Una recensione sul Play Store e le tue segnalazioni dall\'app lo fanno migliorare.','sch-semplice.png',-10]};
+const q=new URLSearchParams(location.search), n=+q.get('n')||1, f=q.get('f')||'q', p=P[n];
+document.body.className=f; t.innerHTML=p[0]; s.textContent=p[1]; im.src=p[2];
+im.style.marginTop=(f==='v'?p[3]*0.9:p[3])+'%';
+</script>
