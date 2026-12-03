@@ -1,0 +1,122 @@
+{
+ "1-lancio": [
+  {
+   "id": "1-lancio-0",
+   "vista": "pfd",
+   "testo": "Il tuo telefono diventa uno strumento di volo."
+  },
+  {
+   "id": "1-lancio-1",
+   "vista": "pfd",
+   "testo": "Orizzonte sintetico, velocità, quota e vario."
+  },
+  {
+   "id": "1-lancio-2",
+   "vista": "map",
+   "testo": "La mappa mobile, con la rotta e i campi di volo."
+  },
+  {
+   "id": "1-lancio-3",
+   "vista": "semp",
+   "testo": "E quando serve meno: solo l'orizzonte."
+  },
+  {
+   "id": "1-lancio-4",
+   "vista": "fine",
+   "testo": "HORIZON. Gratis su Google Play. Strumento sperimentale, non certificato."
+  }
+ ],
+ "2-terreno": [
+  {
+   "id": "2-terreno-0",
+   "vista": "pfd",
+   "testo": "Il terreno vero, davanti a te. In 3D."
+  },
+  {
+   "id": "2-terreno-1",
+   "vista": "pfd",
+   "testo": "HORIZON guarda avanti, fino a 60 secondi."
+  },
+  {
+   "id": "2-terreno-2",
+   "vista": "pfd",
+   "testo": "Se entro 30 secondi il margine scende sotto i 100 piedi, ti avvisa."
+  },
+  {
+   "id": "2-terreno-3",
+   "vista": "fine",
+   "testo": "HORIZON. Gratis su Google Play. Strumento sperimentale, non certificato."
+  }
+ ],
+ "3-rotta": [
+  {
+   "id": "3-rotta-0",
+   "vista": "map",
+   "testo": "La rotta si disegna con il dito, sulla mappa."
+  },
+  {
+   "id": "3-rotta-1",
+   "vista": "piano",
+   "testo": "«Calcola rotta» aggira le zone vietate, passando dalle valli."
+  },
+  {
+   "id": "3-rotta-2",
+   "vista": "brief",
+   "testo": "E il briefing controlla il meteo lungo la rotta."
+  },
+  {
+   "id": "3-rotta-3",
+   "vista": "fine",
+   "testo": "HORIZON. Gratis su Google Play. Strumento sperimentale, non certificato."
+  }
+ ],
+ "4-senza-internet": [
+  {
+   "id": "4-senza-internet-0",
+   "vista": "pfd",
+   "testo": "In volo, internet non serve."
+  },
+  {
+   "id": "4-senza-internet-1",
+   "vista": "map",
+   "testo": "Carta VFR, terreno e spazi aerei si scaricano prima, a terra."
+  },
+  {
+   "id": "4-senza-internet-2",
+   "vista": "pfd",
+   "testo": "E restano sul telefono."
+  },
+  {
+   "id": "4-senza-internet-3",
+   "vista": "fine",
+   "testo": "HORIZON. Gratis su Google Play. Strumento sperimentale, non certificato."
+  }
+ ],
+ "5-semplice": [
+  {
+   "id": "5-semplice-0",
+   "vista": "pfd",
+   "testo": "Troppi numeri sullo schermo?"
+  },
+  {
+   "id": "5-semplice-1",
+   "vista": "semp",
+   "testo": "Passa all'interfaccia semplice."
+  },
+  {
+   "id": "5-semplice-2",
+   "vista": "semp",
+   "testo": "Solo l'orizzonte, con velocità e quota."
+  },
+  {
+   "id": "5-semplice-3",
+   "vista": "semp",
+   "testo": "Puoi cambiare quando vuoi."
+  },
+  {
+   "id": "5-semplice-4",
+   "vista": "fine",
+   "testo": "HORIZON. Gratis su Google Play. Strumento sperimentale, non certificato."
+  }
+ ]
+}
