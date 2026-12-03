@@ -1,0 +1,156 @@
+[
+ {
+  "id": "1-lancio-0",
+  "text": "Il tuo telefono diventa uno strumento di volo.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "1-lancio-1",
+  "text": "Orizzonte sintetico, velocità, quota e vario.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "1-lancio-2",
+  "text": "La mappa mobile, con la rotta e i campi di volo.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "1-lancio-3",
+  "text": "E quando serve meno: solo l'orizzonte.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "1-lancio-4",
+  "text": "Oràison. Gratis su Gùgol Plei. Strumento sperimentale, non certificato.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "2-terreno-0",
+  "text": "Davanti all'aereo, il terreno vero. In tre D.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "2-terreno-1",
+  "text": "Oràison guarda avanti, fino a sessanta secondi.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "2-terreno-2",
+  "text": "Se entro trenta secondi il margine scende sotto i cento piedi, ti avvisa.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "2-terreno-3",
+  "text": "Oràison. Gratis su Gùgol Plei. Strumento sperimentale, non certificato.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "3-rotta-0",
+  "text": "La rotta si disegna con il dito, sulla mappa.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "3-rotta-1",
+  "text": "Calcola rotta aggira le zone vietate, passando dalle valli.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "3-rotta-2",
+  "text": "E il brìfing controlla il meteo lungo la rotta.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "3-rotta-3",
+  "text": "Oràison. Gratis su Gùgol Plei. Strumento sperimentale, non certificato.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "4-senza-internet-0",
+  "text": "In volo, internet non serve.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "4-senza-internet-1",
+  "text": "Carta vu effe erre, terreno e spazi aerei si scaricano prima, a terra.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "4-senza-internet-2",
+  "text": "E restano sul telefono.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "4-senza-internet-3",
+  "text": "Oràison. Gratis su Gùgol Plei. Strumento sperimentale, non certificato.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "5-semplice-0",
+  "text": "Troppi numeri sullo schermo?",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "5-semplice-1",
+  "text": "Passa all'interfaccia semplice.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "5-semplice-2",
+  "text": "Solo l'orizzonte, con velocità e quota.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "5-semplice-3",
+  "text": "Cambi quando vuoi.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ },
+ {
+  "id": "5-semplice-4",
+  "text": "Oràison. Gratis su Gùgol Plei. Strumento sperimentale, non certificato.",
+  "voice": "im_nicola",
+  "lang": "it",
+  "speed": 1.1
+ }
+]
