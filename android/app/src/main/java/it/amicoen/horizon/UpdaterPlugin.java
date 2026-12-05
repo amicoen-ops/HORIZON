@@ -83,6 +83,22 @@ public class UpdaterPlugin extends Plugin {
         }).start();
     }
 
+    /** Da dove può aggiornarsi questa installazione: «installa» = il manifest chiede REQUEST_INSTALL_PACKAGES (solo l'APK di GitHub),
+     *  «store» = chi l'ha installata (com.android.vending per il Play Store). Così la pagina non propone l'APK a chi non può installarlo. */
+    @PluginMethod
+    public void canale(PluginCall call) {
+        JSObject r = new JSObject();
+        boolean installa = false; String store = null;
+        try {
+            android.content.pm.PackageManager pm = getContext().getPackageManager(); String pkg = getContext().getPackageName();
+            String[] perm = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions;
+            if (perm != null) for (String x : perm) if ("android.permission.REQUEST_INSTALL_PACKAGES".equals(x)) installa = true;
+            store = Build.VERSION.SDK_INT >= 30 ? pm.getInstallSourceInfo(pkg).getInstallingPackageName() : pm.getInstallerPackageName(pkg);
+        } catch (Exception ignored) { }
+        r.put("installa", installa); r.put("store", store == null ? "" : store);
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void apkInstall(PluginCall call) {
         try {
