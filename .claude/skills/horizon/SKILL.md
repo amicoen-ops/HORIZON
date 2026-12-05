@@ -82,3 +82,4 @@ Testi, commenti, commit e risposte all'autore: **in italiano**, frasi semplici, 
 ## Git
 - Commit in italiano: titolo che dice cosa cambia per il pilota, poi il perché.
 - Lavorare sul ramo assegnato. Se la pull request precedente è già unita, ripartire da `origin/main`.
+- **Diario: cancellare un volo (5/12/2026):** in `PH.renderLog` tutte le righe hanno la spunta; «Cancella» (`phTrkDel`) chiede un secondo tocco entro 6 s, toglie le righe da `ia517p_logbook` e la traccia con `PH.trkDel`. L'esportazione usa solo le spuntate con traccia.
