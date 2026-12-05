@@ -4439,6 +4439,11 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
   if(PH.iosPermNeeded){ const once=()=>{ PH.iosPerm(); }; document.addEventListener('click',once,true); document.addEventListener('touchend',once,true);
     const w=el('phWait'); if(w){ const sp=w.querySelector('span'); if(sp) sp.textContent='Su iPhone e iPad tocca lo schermo una volta per consentire i sensori di movimento, poi consenti la posizione. All\'aperto il primo fix arriva in pochi secondi.'; } }
   addEventListener('deviceorientationabsolute',PH.onOrient); addEventListener('deviceorientation',PH.onOrient);
+  // canale vero degli aggiornamenti: se questa installazione non può installare un APK da sé (versione del Play Store), non le si
+  // propone mai quello di GitHub, qualunque cosa dica version.js
+  try{ const U=PH.native&&PH.native.upd; if(U&&U.canale) U.canale().then(r=>{ const b=window.IA517_BUILD;
+    if(b&&b.channel==='apk'&&r&&r.installa===false){ b.channel='play'; PH.act&&PH.act('aggiornamenti: questa installazione si aggiorna dal Play Store');
+      if(PH.upd&&PH.upd.channel!=='play'){ PH.upd=null; lsSet('ia517p_update',null); } PH.checkUpdate&&PH.checkUpdate(); } }).catch(()=>{}); }catch(e){}
   if(PH.native && PH.native.compass){ try{
     PH.native.compass.addListener('rot',d=>{ const R=d&&d.R; if(!R||R.length<9) return; PH.mag.native=true; PH.mag.acc=d.acc;
       PH.magFromR([[R[0],R[1],R[2]],[R[3],R[4],R[5]],[R[6],R[7],R[8]]],'android'); });
@@ -4749,6 +4754,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.209","Aggiornamenti: chi ha installato dal Play Store non vede più la proposta di scaricare l’APK da GitHub, che poi non si poteva installare. L’app chiede ad Android da dove può aggiornarsi e usa quello."],
   ["1.0.208","Quota giusta appena riaccendi lo schermo. Con il barometro del telefono, dopo una pausa a schermo spento la quota ripartiva dallo scarto di prima e ci metteva minuti a tornare giusta: in un volo vero ha segnato da 20 a 40 m di errore, in più dopo una salita e in meno dopo una discesa. Ora si riaggancia al GPS al primo punto."],
   ["1.0.207","Avvisi gialli a scelta (Impostazioni › Avvisi, e in volo dal tasto AVVISI GIALLI): si aprono dal bordo, solo la linguetta (il messaggio si legge toccandola) oppure nascosti; una pausa minima tra due avvisi gialli (30 s, 1, 2 o 5 minuti); a voce sì o no. Di serie niente avvisi gialli in base e in finale, e vicino a qualunque campo (entro 4 km) sotto i 1000 ft: decollo, circuito e atterraggio anche senza destinazione impostata. Lo stesso spazio aereo non riapre più la bandierina a ogni passo del conto alla rovescia. Rossi e gialli di terreno al centro restano sempre come prima. Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
   ["1.0.206","HORIZON 2: ora controlla davvero se c'è una versione nuova e la fa scaricare da Info. Prima non controllava niente e scriveva comunque «Hai l'ultima versione», quindi restava ferma."],
@@ -5003,7 +5009,12 @@ PH.doUpdate=async function(u,msg,btn){
         document.addEventListener('visibilitychange',back); return; }
       say('Conferma «Aggiorna» nella finestra di Android. L\'app si riapre aggiornata.'); };
     await inst();
-  }catch(e){ say('Aggiornamento non riuscito: '+String(e&&e.message||e).replace(/</g,'').slice(0,120)+(u.url?` · <a href="${u.url}" target="_blank" rel="noopener">scaricalo a mano</a>`:''));
+  }catch(e){
+    if(/REQUEST_INSTALL_PACKAGES/.test(String(e&&e.message||e))){        // installazione del Play Store: l'APK non si può installare da qui
+      try{ if(window.IA517_BUILD) IA517_BUILD.channel='play'; PH.upd=null; lsSet('ia517p_update',null); await PH.native.upd.playStart(); say('Questa installazione si aggiorna dal Play Store: segui le istruzioni.'); }
+      catch(e2){ say('Questa installazione si aggiorna dal <b>Play Store</b>: apri il Play Store › HORIZON › Aggiorna. Se la versione nuova non c’è ancora, arriva dopo il controllo di Google.'); }
+      if(bar) PH.dlBar(bar,{testo:'Versione nuova',err:'si aggiorna dal Play Store'}); return; }
+    say('Aggiornamento non riuscito: '+String(e&&e.message||e).replace(/</g,'').slice(0,120)+(u.url?` · <a href="${u.url}" target="_blank" rel="noopener">scaricalo a mano</a>`:''));
     if(bar) PH.dlBar(bar,{testo:'Versione nuova',err:String(e&&e.message||e).slice(0,60)}); }
   finally{ PH.updBusy=false; if(btn) btn.disabled=false; }
 };
