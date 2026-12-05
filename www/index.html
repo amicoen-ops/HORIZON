@@ -2868,6 +2868,7 @@ PH.baroIn=function(hPa){
   if(!(hPa>100 && hPa<1150)) return;
   const B=PH.baro, now=performance.now(), dt=B.t?(now-B.t)/1000:0;
   B.p=hPa; B.pa=44330*(1-Math.pow(hPa/1013.25,0.190263)); B.t=now; B.n++;
+  if(dt>10) B.riaggancia=true;     // barometro fermo da un po' (schermo spento, app dietro): lo scarto vecchio va rifatto al prossimo punto GPS
   if(!B.on || B.ofs==null || PH.demo || PH.sim) return;          // scarto non ancora agganciato al GPS
   PH.vario.correct(B.pa+B.ofs,dt);
   if(PH.vario.h===PH.vario.h){ S.alt=PH.vario.h/FT2M; S.vs=clamp(PH.vario.v,-30,30); LIVE.baro=now; }
@@ -2905,6 +2906,9 @@ PH.applyFix=function(fx){
     const msl=fx.msl, ofs=PH.altOfsBy[fx.src]||0;
     if(PH.altSrc!==fx.src){ PH.altSrc=fx.src; PH.vario.h=NaN; }      // cambio di fonte: il filtro riparte dalla nuova quota
     PH.mslRaw=msl;
+    // buco di oltre 15 s tra due punti (schermo spento, app dietro): nel frattempo la quota può essere cambiata di molto e
+    // la formula standard del barometro sbaglia di qualche percento sul dislivello. Si riaggancia subito, non in 2 minuti.
+    if((prev && tFix-prev.t>15000) || PH.baro.riaggancia){ PH.baro.ofs=null; PH.baro.riaggancia=false; }
     if(PH.baroFresh(now)){                                            // con il barometro: il GPS tiene giusto solo lo scarto
       const B=PH.baro, tgt=msl+ofs;
       if(B.ofs==null || !(PH.vario.h===PH.vario.h)){ B.ofs=tgt-B.pa; PH.vario.reset(tgt); }   // aggancio (avvio, taratura, cambio fonte)
@@ -4745,6 +4749,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.208","Quota giusta appena riaccendi lo schermo. Con il barometro del telefono, dopo una pausa a schermo spento la quota ripartiva dallo scarto di prima e ci metteva minuti a tornare giusta: in un volo vero ha segnato da 20 a 40 m di errore, in più dopo una salita e in meno dopo una discesa. Ora si riaggancia al GPS al primo punto."],
   ["1.0.207","Avvisi gialli a scelta (Impostazioni › Avvisi, e in volo dal tasto AVVISI GIALLI): si aprono dal bordo, solo la linguetta (il messaggio si legge toccandola) oppure nascosti; una pausa minima tra due avvisi gialli (30 s, 1, 2 o 5 minuti); a voce sì o no. Di serie niente avvisi gialli in base e in finale, e vicino a qualunque campo (entro 4 km) sotto i 1000 ft: decollo, circuito e atterraggio anche senza destinazione impostata. Lo stesso spazio aereo non riapre più la bandierina a ogni passo del conto alla rovescia. Rossi e gialli di terreno al centro restano sempre come prima. Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
   ["1.0.206","HORIZON 2: ora controlla davvero se c'è una versione nuova e la fa scaricare da Info. Prima non controllava niente e scriveva comunque «Hai l'ultima versione», quindi restava ferma."],
   ["1.0.205","Diario di volo: «Importa GPX». Una traccia registrata da un'altra app (SkyDemon, orologio, GPS) entra nel diario come volo, con decollo e atterraggio riconosciuti come dal vivo. Serve a rimettere un volo che HORIZON non ha registrato."],
