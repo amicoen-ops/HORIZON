@@ -1,0 +1,24 @@
+# Porta in Produzione su Google Play una versione già nei Test interni. Si lancia a mano: Actions › «Promuovi in Produzione».
+name: Promuovi in Produzione
+on:
+  workflow_dispatch:
+    inputs:
+      versione:
+        description: "Numero della build già nei Test interni (per esempio 208)"
+        required: true
+permissions:
+  contents: read
+concurrency: promuovi-play
+jobs:
+  promuovi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-api-python-client google-auth
+      - name: Manda in Produzione
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSIONE: ${{ inputs.versione }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "::error::Manca il secret PLAY_SERVICE_ACCOUNT_JSON"; exit 1; fi
+          python3 tools/promuovi_play.py
