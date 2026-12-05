@@ -3837,18 +3837,29 @@ PH.renderLog=function(){
       const m=el('phTrkMsg'); if(m) m.textContent=testo; };
     return; }
   const tot=book.reduce((s,f)=>s+(f.end-f.start),0)/60000, has=f=>f.trk||f.pts;
-  box.innerHTML=`<p class="ph-sub">${book.length} voli · ${Math.floor(tot/60)} h ${Math.round(tot%60)} min in tutto · tracce degli ultimi ${PH.TRK_KEEP} voli nel telefono. Spunta i voli da esportare.</p>`+
-    `<div class="ph-btns"><button class="ph-btn" id="phTrkAll">Seleziona tutte</button><button class="ph-btn pri" id="phTrkGpx">Esporta GPX</button><button class="ph-btn" id="phTrkKml">Esporta KML (Google Earth)</button><button class="ph-btn" id="phTrkImp">Importa GPX</button><input type="file" id="phTrkFile" accept=".gpx,application/gpx+xml,text/xml,application/xml,application/octet-stream" hidden></div><p class="ph-sub" id="phTrkMsg"></p>`+
+  box.innerHTML=`<p class="ph-sub">${book.length} voli · ${Math.floor(tot/60)} h ${Math.round(tot%60)} min in tutto · tracce degli ultimi ${PH.TRK_KEEP} voli nel telefono. Spunta i voli da esportare o da cancellare.</p>`+
+    `<div class="ph-btns"><button class="ph-btn" id="phTrkAll">Seleziona tutte</button><button class="ph-btn pri" id="phTrkGpx">Esporta GPX</button><button class="ph-btn" id="phTrkKml">Esporta KML (Google Earth)</button><button class="ph-btn" id="phTrkImp">Importa GPX</button><button class="ph-btn" id="phTrkDel">Cancella</button><input type="file" id="phTrkFile" accept=".gpx,application/gpx+xml,text/xml,application/xml,application/octet-stream" hidden></div><p class="ph-sub" id="phTrkMsg"></p>`+
     book.slice(0,60).map((f,i)=>{
     const d=new Date(f.start), m=Math.round((f.end-f.start)/60000), on=PH.trackShow&&PH.trackShow.k===f.start;
-    return `<div class="ph-row">${has(f)?`<input type="checkbox" class="ph-trkSel" data-i="${i}" aria-label="Seleziona il volo">`:'<span style="width:20px"></span>'}<span style="flex:1"><b>${d.toLocaleDateString('it-IT')} ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</b><br><small>${f.ac?f.ac+' · ':''}${f.from||'?'} → ${f.to||'?'} · ${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} · ${(f.dist/1000).toFixed(0)} km · max ${f.maxFt} ft${has(f)?'':' · senza traccia'}${f.parziale?' · <b style="color:#ffc531">interrotto</b>':''}${f.importato?' · importato':''}</small></span>`+
+    return `<div class="ph-row"><input type="checkbox" class="ph-trkSel" data-i="${i}" aria-label="Seleziona il volo"><span style="flex:1"><b>${d.toLocaleDateString('it-IT')} ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}</b><br><small>${f.ac?f.ac+' · ':''}${f.from||'?'} → ${f.to||'?'} · ${Math.floor(m/60)}:${String(m%60).padStart(2,'0')} · ${(f.dist/1000).toFixed(0)} km · max ${f.maxFt} ft${has(f)?'':' · senza traccia'}${f.parziale?' · <b style="color:#ffc531">interrotto</b>':''}${f.importato?' · importato':''}</small></span>`+
       (has(f)?`<button class="ph-btn" data-show="${i}">${on?'Nascondi':'Sulla mappa'}</button>`:'')+`</div>`; }).join('')+
     `<div class="ph-btns"><button class="ph-btn" id="phCsv">Esporta diario (CSV)</button></div>`;
   const ptsOf=async f=>f.pts||await PH.trkGet(f.start)||[];
   const sel=()=>[...box.querySelectorAll('.ph-trkSel:checked')].map(c=>book[+c.dataset.i]);
   const stamp=f=>new Date(f.start).toISOString().slice(0,16).replace(/[:T]/g,'-');
   el('phTrkAll').onclick=()=>{ const cs=[...box.querySelectorAll('.ph-trkSel')], all=cs.every(c=>c.checked); cs.forEach(c=>c.checked=!all); };
-  const exp=async kind=>{ const fs=sel(), msg=el('phTrkMsg'); if(!fs.length){ msg.textContent='Spunta almeno un volo.'; return; }
+  // cancellare un volo dal diario (partito per sbaglio, per esempio in macchina): due tocchi, il secondo entro 6 s
+  let delT=0;
+  el('phTrkDel').onclick=()=>{ const fs=sel(), msg=el('phTrkMsg'), b=el('phTrkDel'); if(!fs.length){ msg.textContent='Spunta i voli da cancellare.'; return; }
+    if(Date.now()-delT>6000){ delT=Date.now(); b.textContent='Conferma: cancella '+fs.length; b.classList.add('pri');
+      msg.textContent=`Tocca ancora per cancellare ${fs.length} ${fs.length===1?'volo':'voli'} dal diario, con la traccia. Non si può annullare.`;
+      setTimeout(()=>{ if(b.isConnected&&Date.now()-delT>=6000){ b.textContent='Cancella'; b.classList.remove('pri'); } },6100); return; }
+    const via=new Set(fs.map(f=>f.start)); fs.forEach(f=>PH.trkDel(f.start));
+    if(PH.trackShow&&via.has(PH.trackShow.k)) PH.trackShow=null;
+    lsSet('ia517p_logbook',lsGet('ia517p_logbook',[]).filter(f=>!via.has(f.start)));
+    PH.act&&PH.act('diario: '+fs.length+' voli cancellati'); PH.renderLog();
+    const m=el('phTrkMsg'); if(m) m.textContent=`${fs.length} ${fs.length===1?'volo cancellato':'voli cancellati'}.`; };
+  const exp=async kind=>{ const fs=sel().filter(has), msg=el('phTrkMsg'); if(!fs.length){ msg.textContent='Spunta almeno un volo con la traccia.'; return; }
     const full=[]; for(const f of fs) full.push(Object.assign({},f,{pts:await ptsOf(f)}));
     const name=fs.length===1?`${(fs[0].ac||'HORIZON').replace(/\W+/g,'')}_${stamp(fs[0])}`:`HORIZON_${fs.length}_voli_${stamp(fs[fs.length-1])}`;
     if(kind==='gpx') PH.download(name+'.gpx',PH.gpxMulti(full),'application/gpx+xml'); else PH.download(name+'.kml',PH.kml(full),'application/vnd.google-earth.kml+xml');
@@ -4754,6 +4765,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.210","Diario di volo: ora un volo si può cancellare. Impostazioni › Diario di volo: spunta i voli (per esempio uno partito per sbaglio in macchina), tocca «Cancella» e poi conferma. Spariscono dal diario insieme alla traccia."],
   ["1.0.209","Aggiornamenti: chi ha installato dal Play Store non vede più la proposta di scaricare l’APK da GitHub, che poi non si poteva installare. L’app chiede ad Android da dove può aggiornarsi e usa quello."],
   ["1.0.208","Quota giusta appena riaccendi lo schermo. Con il barometro del telefono, dopo una pausa a schermo spento la quota ripartiva dallo scarto di prima e ci metteva minuti a tornare giusta: in un volo vero ha segnato da 20 a 40 m di errore, in più dopo una salita e in meno dopo una discesa. Ora si riaggancia al GPS al primo punto."],
   ["1.0.207","Avvisi gialli a scelta (Impostazioni › Avvisi, e in volo dal tasto AVVISI GIALLI): si aprono dal bordo, solo la linguetta (il messaggio si legge toccandola) oppure nascosti; una pausa minima tra due avvisi gialli (30 s, 1, 2 o 5 minuti); a voce sì o no. Di serie niente avvisi gialli in base e in finale, e vicino a qualunque campo (entro 4 km) sotto i 1000 ft: decollo, circuito e atterraggio anche senza destinazione impostata. Lo stesso spazio aereo non riapre più la bandierina a ogni passo del conto alla rovescia. Rossi e gialli di terreno al centro restano sempre come prima. Diario di volo anche a schermo spento (app Android). Se spegni lo schermo con il tasto del telefono, una notifica fissa «HORIZON registra il volo» tiene acceso il GPS e il volo va intero nel diario, dal decollo all'atterraggio, anche se lo schermo era già spento prima di partire. Quando riapri l'app i punti entrano nel diario da soli. Si ferma 20 minuti dopo l'atterraggio, a app chiusa, o dal tasto «Ferma» della notifica. Si spegne in Impostazioni › Diario di volo. Gli avvisi a voce invece restano solo con l'app accesa: in volo usa ALTRO › SCHERMO SPENTO."],
