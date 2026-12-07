@@ -3310,7 +3310,7 @@ PH.vicinoCampo=function(){ const now=Date.now(); if(PH._vcT && now-PH._vcT<2000)
     let sopra; if(best.elft!=null) sopra=S.alt-best.elft; else { const ac=enu(S.lat,S.lon), z=terrain(ac.E,ac.N); if(!(z===z)) return false; sopra=S.alt-z/FT2M; }
     PH._vc=sopra<PH.CAMPO_FT; PH._vcF=best.short; }catch(e){ PH._vc=false; }
   return PH._vc; };
-PH.alert=function(key,level,text,every){
+PH.alert=function(key,level,text,every,muto){   // muto: aggiorna lo schermo ma non parla (terreno davanti fuori dalle soglie a voce)
   const now=Date.now(), last=PH.alerts[key]||0; PH.alertSeen[key]=now;
   const m=PH.alertMute[key]; if(m && (m===true || now<m)) return;
   const giallo=PH.alertFlag(key,level), A=PH.avv, pausa=(+A.pausa||0)*1000;
@@ -3323,6 +3323,7 @@ PH.alert=function(key,level,text,every){
     if(now-last<Math.max(every||60000,pausa) || now-(PH.avvSayT||0)<pausa) return;
     PH.avvSayT=now;
   } else PH.showAlert(level,text,key);
+  if(muto) return;
   if(now-last<(every||60000)) return;
   PH.alerts[key]=now; PH.say(text,level==='W'); PH.buzz(level==='W'?[300,100,300,100,300]:[150,80,150]);
 };
@@ -3983,6 +3984,8 @@ PH.renderImp=function(){
     <label class="ph-chk"><input type="checkbox" id="phAvvVoce" ${on(PH.avv.voce)}> Avvisi gialli anche a voce</label>
     <label class="ph-chk"><input type="checkbox" id="phAvvFin" ${on(PH.avv.finale)}> Niente avvisi gialli in base e in finale (né sullo schermo né a voce)</label>
     <label class="ph-chk"><input type="checkbox" id="phAvvCampo" ${on(PH.avv.campo)}> Niente avvisi gialli vicino a qualunque campo (entro 4 km) sotto i 1000 ft sul campo: decollo, circuito e atterraggio anche senza destinazione</label>
+    <p class="ph-sub"><b>Terreno davanti</b> («TERRENO A … KM · SALI A … FT»): a che distanza dirlo a voce. Sullo schermo resta sempre aggiornato; la voce parla anche al primo avviso e se la quota da raggiungere sale. Gli allarmi rossi di terreno parlano sempre.</p>
+    <div class="ph-seg" id="phTerrVoce">${PH.TV_OPZ.map(([v,l])=>`<button data-v="${v}" aria-pressed="${PH.terrVoce===v}">${l}</button>`).join('')}</div>
     <p class="ph-sub"><b>Spazi aerei</b>: con quanto anticipo avvisare, con che margine di quota, e quali categorie. Vietati, regolamentati e parchi avvisano sempre.</p>
     <div class="ph-seg" id="phAspAnt">${[[60,'1 min'],[120,'2 min'],[180,'3 min']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.ant===v}">Anticipo ${l}</button>`).join('')}</div>
     <div class="ph-seg" id="phAspBuf">${[[100,'±100 ft'],[300,'±300 ft'],[500,'±500 ft']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${+PH.aspCfg.buf===v}">${l}</button>`).join('')}</div>
@@ -4084,6 +4087,7 @@ PH.renderImp=function(){
   for(const [id,k,num] of [['phAvvVis','vis',false],['phAvvPausa','pausa',true]]) el(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{
     PH.avvSet(k,num?+b.dataset.v:b.dataset.v); el(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
   el('phAvvVoce').onchange=e=>PH.avvSet('voce',e.target.checked);
+  el('phTerrVoce').querySelectorAll('button').forEach(b=>b.onclick=()=>{ PH.terrVoceSet(b.dataset.v); el('phTerrVoce').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
   el('phAvvFin').onchange=e=>PH.avvSet('finale',e.target.checked);
   el('phAvvCampo').onchange=e=>PH.avvSet('campo',e.target.checked);
   el('phVoice').onchange=e=>{ PH.voice=e.target.checked; lsSet('ia517p_voice',PH.voice); };
@@ -4547,6 +4551,24 @@ PH.tuAsp=function(fromFt,toFt){                                   // spazi qui i
     if(lo>fromFt && lo<=toFt && hi>toFt-1) out.push(`${a.cls} ${a.name}`.slice(0,28)); }
   return out.slice(0,2);
 };
+// ---- terreno davanti: a che distanza dirlo a voce (Impostazioni › Avvisi, richiesta dell'autore del 7/12/2026) ----
+// Prima la voce ripeteva «terreno a 4,9 … 4 … 3 … 1 chilometri … 0,9 … 0,5» ogni 8 s: troppo ripetitivo in cuffia.
+// Ora parla al primo avviso, quando la distanza scende sotto una delle soglie scelte e quando la quota da raggiungere sale
+// di almeno 300 ft. Lo schermo resta aggiornato sempre. 'tutte' = come prima (ogni 8 s). Non tocca TAWS, «SALENDO DIRITTO
+// PASSI A MENO DI 150 M» né «SALI ALMENO A»: quelli parlano sempre come prima.
+PH.TV_OPZ=[['5-1','5 e 1 km',[5,1]],['5-3-1','5, 3 e 1 km',[5,3,1]],['3-1','3 e 1 km',[3,1]],['tutte','Ogni 8 s (come prima)',null]];
+PH.terrVoce=lsGet('ia517p_terrvoce','5-1'); if(!PH.TV_OPZ.some(o=>o[0]===PH.terrVoce)) PH.terrVoce='5-1';
+PH.terrVoceSet=function(v){ if(!PH.TV_OPZ.some(o=>o[0]===v)) return; PH.terrVoce=v; lsSet('ia517p_terrvoce',v); PH.act&&PH.act('terreno a voce: '+v); };
+PH.terrVoceTxt=()=>(PH.TV_OPZ.find(o=>o[0]===PH.terrVoce)||PH.TV_OPZ[0])[1];
+// regola pura: T = stato dell'avviso in corso (vF = soglie già passate, vAlt = quota detta), d = distanza in m, alt = quota da raggiungere (ft)
+PH.terrVoceParla=function(T,d,alt,soglie){
+  if(!soglie) return true;
+  const fx=soglie.filter(k=>d<=k*1000).length, primo=T.vF==null, sale=T.vAlt!=null && alt-T.vAlt>=300;
+  const parla=primo || fx>T.vF || sale;
+  T.vF=parla?fx:Math.min(T.vF,fx);                              // se la cresta si allontana, la soglia si potrà ridire
+  if(parla) T.vAlt=alt;
+  return parla;
+};
 PH.terrUp=function(){
   try{
     const now=performance.now(), flying=PH.sim || (PH.flight && S.gpsReal && !PH.demo);
@@ -4575,11 +4597,12 @@ PH.terrUp=function(){
       return; }
     if(base*FT2M-zm<TAWS_YEL){                                    // alla quota obiettivo il terreno davanti sarebbe giallo
       const need=Math.max(base,Math.ceil(((zm+TAWS_YEL+30)/FT2M)/100)*100);
-      if(!T || need>T.alt){ const first=!T, said=T?T.said:0, turn=T?T.turn:0, tt0=T?T.turnT0:0; PH.TU=T={alt:need,base,clearT:0,said,turn,turnT0:tt0,asp:PH.tuAsp(base,need)}; NAV.altTgt=need;
+      if(!T || need>T.alt){ const first=!T, said=T?T.said:0, turn=T?T.turn:0, tt0=T?T.turnT0:0; PH.TU=T={alt:need,base,clearT:0,said,turn,turnT0:tt0,vF:T?T.vF:null,vAlt:T?T.vAlt:null,asp:PH.tuAsp(base,need)}; NAV.altTgt=need;
         if(first||!T.said||need-T.said>=300){ T.said=need; PH.act&&PH.act(`terreno: quota obiettivo ${base} → ${need} ft`+(T.asp.length?' (entra in '+T.asp.join(', ')+')':'')); } }
       else T.clearT=0;
-      // un solo avviso che si aggiorna (la voce al massimo ogni 8 s)
-      if(!PH.MAN) PH.alert('terrup','C',`TERRENO A ${(PH.tuD/1000).toFixed(1).replace('.',',')} KM · SALI A ${T.alt} FT`+(T.asp&&T.asp.length?` · ENTRI IN ${T.asp.join(', ')}: AVVISA`:''),8000);
+      // un solo avviso che si aggiorna sullo schermo; a voce solo alle soglie scelte (o ogni 8 s con «come prima»)
+      if(!PH.MAN){ const o=PH.TV_OPZ.find(x=>x[0]===PH.terrVoce)||PH.TV_OPZ[0], parla=PH.terrVoceParla(T,PH.tuD||0,T.alt,o[2]);
+        PH.alert('terrup','C',`TERRENO A ${(PH.tuD/1000).toFixed(1).replace('.',',')} KM · SALI A ${T.alt} FT`+(T.asp&&T.asp.length?` · ENTRI IN ${T.asp.join(', ')}: AVVISA`:''),o[2]?1:8000,!parla); }
       // salendo col rateo del velivolo, nel tratto fino al punto più alto, si passa? se no: vira
       const gs=Math.max(15,(S.gs!=null?S.gs:S.ias||100)/3.6), roc=PH.rocNow()*0.00508, gain=roc*(PH.tuD||1000)/gs;
       // salendo diritto non si passa: allarme subito, dopo 10 s (se è ancora così) la manovra calcolata: spirale in salita o inversione
@@ -4765,6 +4788,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.211","Terreno davanti a voce meno ripetitivo. Prima «TERRENO A … KM · SALI A … FT» si ripeteva ogni 8 secondi (5, 4, 3, 1 km, 900, 500 m). Ora la voce lo dice al primo avviso, quando passi le soglie scelte e se la quota da raggiungere sale; sullo schermo resta sempre aggiornato. Di serie 5 e 1 km; si cambia in Impostazioni › Avvisi (5-3-1 km, 3-1 km o ogni 8 s come prima) e in volo dal tasto TERRENO A VOCE. Gli allarmi rossi di terreno parlano sempre come prima."],
   ["1.0.210","Diario di volo: ora un volo si può cancellare. Impostazioni › Diario di volo: spunta i voli (per esempio uno partito per sbaglio in macchina), tocca «Cancella» e poi conferma. Spariscono dal diario insieme alla traccia."],
   ["1.0.209","Aggiornamenti: chi ha installato dal Play Store non vede più la proposta di scaricare l’APK da GitHub, che poi non si poteva installare. L’app chiede ad Android da dove può aggiornarsi e usa quello."],
   ["1.0.208","Quota giusta appena riaccendi lo schermo. Con il barometro del telefono, dopo una pausa a schermo spento la quota ripartiva dallo scarto di prima e ci metteva minuti a tornare giusta: in un volo vero ha segnato da 20 a 40 m di errore, in più dopo una salita e in meno dopo una discesa. Ora si riaggancia al GPS al primo punto."],

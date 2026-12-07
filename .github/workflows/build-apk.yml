@@ -37,7 +37,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Prove dell'assetto (se l'orizzonte sbaglia in virata, niente APK)
-        run: node tools/test_assetto.js && node tools/test_registro.js    # anche il diario a schermo spento
+        run: node tools/test_assetto.js && node tools/test_registro.js && node tools/test_terreno_voce.js    # anche il diario a schermo spento e il terreno a voce
 
       - name: Versione dentro l'app
         run: echo "window.IA517_BUILD={version:'1.0.${{ github.run_number }}',build:'${{ github.run_number }}',channel:'apk'};" > www/version.js

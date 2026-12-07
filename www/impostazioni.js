@@ -80,7 +80,8 @@ function voloHtml(){
     <button type="button" data-iv="sm-">ORIZZONTE<small>più pronto</small></button><button type="button" data-iv="sm+">ORIZZONTE<small>più morbido (${esc(PH.smoothTxt?PH.smoothTxt():'')})</small></button>
     <button type="button" data-iv="hs-">BUSSOLA<small>più pronta</small></button><button type="button" data-iv="hs+">BUSSOLA<small>più morbida (${esc(PH.hdgSmoothTxt?PH.hdgSmoothTxt():'')})</small></button>
     <button type="button" data-iv="sole" class="${PH.sole?'on':''}">☀ PIENO SOLE<small>${PH.sole?'acceso':'spento'}</small></button><button type="button" data-iv="freq">📻 FREQUENZE</button>
-    <button type="button" data-iv="avv" class="${PH.avv&&PH.avv.vis!=='apri'?'on':''}">⚑ AVVISI GIALLI<small>${esc(PH.avvTxt?PH.avvTxt():'')} · tocca per cambiare</small></button></div>
+    <button type="button" data-iv="avv" class="${PH.avv&&PH.avv.vis!=='apri'?'on':''}">⚑ AVVISI GIALLI<small>${esc(PH.avvTxt?PH.avvTxt():'')} · tocca per cambiare</small></button>
+    <button type="button" data-iv="tv" class="${PH.terrVoce&&PH.terrVoce!=='tutte'?'on':''}">⛰ TERRENO A VOCE<small>${esc(PH.terrVoceTxt?PH.terrVoceTxt():'')} · tocca per cambiare</small></button></div>
     <p class="ph-sub">Tasti grandi per la turbolenza. Le altre impostazioni sono sotto, chiuse: a terra trovi in cima «Prima di partire».</p>`;
 }
 function voloWire(sec){
@@ -91,6 +92,7 @@ function voloWire(sec){
     if(k==='hs-') passo('phHs',-1); if(k==='hs+') passo('phHs',1);
     if(k==='freq'){ PH.freqOpen&&PH.freqOpen(); return; }
     if(k==='avv'&&PH.avvSet){ const o=['apri','linguetta','no']; PH.avvSet('vis',o[(o.indexOf(PH.avv.vis)+1)%3]); }
+    if(k==='tv'&&PH.terrVoceSet){ const o=PH.TV_OPZ.map(x=>x[0]); PH.terrVoceSet(o[(o.indexOf(PH.terrVoce)+1)%o.length]); }
     if(k==='sole'&&PH.soleSet) PH.soleSet(!PH.sole);
     const c=sec.querySelector('.hz-sb'); if(c){ c.innerHTML=voloHtml(); voloWire(sec); } }); }
 
