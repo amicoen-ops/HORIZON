@@ -17,10 +17,12 @@ HORIZON nasce dallo strumento da 80 mm costruito per un Avid Flyer; oggi gestisc
 - **Piano di volo** con carburante, carico e centraggio, meteo del modello, METAR e TAF, NOTAM.
 - **Diario di volo** automatico, tracce degli ultimi 50 voli in GPX e KML. Sull'app Android il volo si registra anche a schermo spento (notifica «HORIZON registra il volo»).
 - **Avvisi gialli a scelta**: si aprono, solo linguetta o nascosti, pausa tra due avvisi, a voce sì o no; di serie zitti in base, in finale e vicino ai campi sotto i 1000 ft. Gli avvisi rossi e di terreno restano sempre.
+- **Terreno davanti a voce alle soglie scelte**: «TERRENO A … KM · SALI A … FT» detto a voce solo al primo avviso, alle soglie (di serie 5 e 1 km) e se la quota da raggiungere sale; sullo schermo sempre aggiornato.
 - **Garmin GLO 2** via Bluetooth, bussola, voce per gli avvisi, schermo sempre acceso.
 
 ## Documentazione delle funzioni
 - [Diario a schermo spento e avvisi gialli a scelta (1.0.207)](docs/funzioni/diario-schermo-spento-e-avvisi-gialli.md)
+- [Terreno davanti a voce solo alle soglie scelte (1.0.211)](docs/funzioni/terreno-voce-soglie.md)
 
 ## Struttura del repository
 - `www/` — le pagine dell'app (generate da `build_android.py` e copiate con `tools/prepare_www.py`).
