@@ -202,7 +202,7 @@ Attenzione: finché l'APK di GitHub e la versione web restano gratuite, chi le t
 
 ## 7. Caricamento automatico per i tester (Test interni)
 
-Da quando è attivo, ogni compilazione su `main` carica da sola il file `.aab` nel canale **Test interni** della Play Console: i tester ricevono l'aggiornamento dal Play Store, di solito in pochi minuti. La **Produzione** (tutti gli utenti) resta a mano: nella Play Console, dalla release dei test interni, *Promuovi release › Produzione*.
+Da quando è attivo, ogni compilazione su `main` carica da sola il file `.aab` nel canale **Test interni** della Play Console: i tester ricevono l'aggiornamento dal Play Store, di solito in pochi minuti. La **Produzione** (tutti gli utenti) si manda dal workflow **«Promuovi in Produzione»** (Actions › Promuovi in Produzione › numero della build già nei Test interni), oppure a mano nella Play Console: dalla release dei test interni, *Promuovi release › Produzione*. Il workflow funziona dal 7/12/2026 (1.0.211), dopo aver dato all'account di servizio anche il permesso di produzione (punto 2).
 
 Da fare una volta sola:
 1. **Google Cloud Console** (console.cloud.google.com), con lo stesso account Google della Play Console:
@@ -212,7 +212,7 @@ Da fare una volta sola:
    - apri l'account appena creato › *Chiavi › Aggiungi chiave › Crea nuova chiave › JSON*: si scarica un file `.json`. **È una password**: non mandarlo per mail o in chat e non metterlo nel repository.
 2. **Play Console › Utenti e autorizzazioni › Invita nuovi utenti**:
    - email: quella dell'account di servizio (finisce con `iam.gserviceaccount.com`);
-   - *Autorizzazioni app*: aggiungi HORIZON e spunta **Rilascia app nei canali di test**. Non serve altro;
+   - *Autorizzazioni app*: aggiungi HORIZON e spunta **Rilascio di app per i canali di test** e, per il workflow «Promuovi in Produzione», anche **Rilascio per il canale di produzione, esclusione di dispositivi e uso della funzionalità firma dell'app di Google Play**. Non serve altro (niente Amministrazione, niente «Autorizzazioni account»). Per cambiarle dopo: Utenti e autorizzazioni › freccia sulla riga dell'account di servizio › Autorizzazioni app › freccetta ⌄ › HORIZON › Applica › Salva modifiche;
    - invia l'invito: per un account di servizio è attivo subito, a volte dopo qualche minuto.
 3. **GitHub › repository HORIZON › Settings › Secrets and variables › Actions › New repository secret**:
    - nome: `PLAY_SERVICE_ACCOUNT_JSON`;
@@ -223,5 +223,6 @@ Note di rilascio: il testo che leggono i tester è nel file `docs/play/novita/wh
 
 Se il caricamento non riesce, la compilazione su GitHub diventa rossa ma APK e AAB restano comunque nella release di GitHub. Errori tipici:
 - «The caller does not have permission»: l'invito del punto 2 manca, o non ha il permesso sui canali di test, o non è ancora attivo.
+- «The caller does not have permission» solo in **Promuovi in Produzione** (al momento del *commit*): all'account di servizio manca il permesso di produzione del punto 2 (successo il 5 e il 7/12/2026, risolto il 7/12).
 - «APK specifies a version code that has already been used»: quella versione era già stata caricata a mano; dalla compilazione successiva si risolve da solo.
 - «Only releases with status draft may be created on draft app»: l'app non è mai stata pubblicata in nessun canale. Imposta `PLAY_STATUS` = `draft` (punto 4).
