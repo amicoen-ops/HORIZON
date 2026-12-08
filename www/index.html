@@ -200,6 +200,15 @@
   .ph-zoom button{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(7,8,10,.72);
     color:#f2f4f7;font:700 24px/1 system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .ph-zoom button:active{background:rgba(255,255,255,.22)}
+  .ph-zoom button.ph-nord{font:700 13px/1 system-ui,sans-serif}
+  .ph-zoom button.ph-nord[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}
+  .ph-fld{position:absolute;left:3%;right:3%;bottom:3%;z-index:8;background:rgba(10,14,20,.94);border:1px solid #3a4250;border-radius:14px;padding:12px;color:var(--ink);font:400 14px system-ui,sans-serif}
+  .ph-fld h4{margin:0 0 2px;font:700 17px system-ui,sans-serif}
+  .ph-fld .ph-sub{margin:0 0 8px}
+  .ph-fld .ph-fr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .ph-fld .ph-fr>span{width:64px;color:#9aa4b2}
+  .ph-fld .ph-btn{min-width:54px}
+  .ph-fld .ph-btn[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
   .ph-range{display:flex;flex-direction:column;gap:6px;width:100%}
   .ph-range input{width:100%;accent-color:#ff4fd8}
   .ph-stat{cursor:default}
@@ -1315,10 +1324,10 @@ function rasterMap(ac){
 }
 function drawMap(g){
   MR.seen=performance.now();                                  // la mappa è a schermo: anticipo.js può preparare il rilievo successivo
-  const acA=enu(S.lat,S.lon), pan=PH&&PH.pan, ac=pan?{E:acA.E+pan.E,N:acA.N+pan.N}:acA, t=pan?0:((S.trk!=null)?S.trk:S.hdg)*D2R, rng=ZOOMS[zi]*1000;
+  const acA=enu(S.lat,S.lon), pan=PH&&PH.pan, nu=!!(pan||(PH&&PH.nordSu)), ac=pan?{E:acA.E+pan.E,N:acA.N+pan.N}:acA, t=nu?0:((S.trk!=null)?S.trk:S.hdg)*D2R, rng=ZOOMS[zi]*1000;   // nu: nord in alto (scelto col tasto o mappa spostata col dito)
   if(MR.hjob){ try{ hazStep(3); }catch(e){ MR.hjob=null; MR.hzOk=false; MR.hzG=null; } }   // pericolo sopra la carta: un pezzo per fotogramma
   if(MR.job || MR.zi!==zi || (PH&&Math.abs(mapCov()-(MR.f||1.8))>0.15) || Math.hypot(ac.E-MR.cE,ac.N-MR.cN)>MR.half*0.22 || Math.abs(S.alt*FT2M-MR.alt)>25 || MR.inh!==inhField()) rasterMap(ac);
-  const sc=1.3*R/rng, ax=CX, ay=CY+(pan?0:0.3*R), ct=Math.cos(t), stt=Math.sin(t); if(PH) PH.mapSc=sc;
+  const sc=1.3*R/rng, ax=CX, ay=CY+(nu?0:0.3*R), ct=Math.cos(t), stt=Math.sin(t); if(PH){ PH.mapSc=sc; if(ctx===PH.ctxMain) PH.fldHits=[]; }
   const toS=(E,N)=>{ const dE=E-ac.E, dN=N-ac.N; return {x:ax+(dE*ct-dN*stt)*sc, y:ay-(dE*stt+dN*ct)*sc}; };
   const onS=p=>p.x>-R*0.05&&p.x<W+R*0.05&&p.y>-R*0.05&&p.y<H+R*0.05;
   ctx.save(); mapClip();
@@ -1393,6 +1402,7 @@ function drawMap(g){
     const dE=f.E-ac.E, dN=f.N-ac.N; if(dE>vr||dE<-vr||dN>vr||dN<-vr) continue;    // i campi sono quasi 2000: conto fatto solo per quelli in zona
     if(PH && PH.lyr && PH.lyr.campi===false && NAV.dest!==f) continue;            // livello Campi spento (la destinazione resta)
     const p=toS(f.E,f.N); if(!onS(p)) continue;
+    if(PH && PH.fldHits && ctx===PH.ctxMain) PH.fldHits.push({f,x:p.x,y:p.y});
     if(ZOOMS[zi]>60 && NAV.dest!==f){ const ic=f.kind==='aero'; ctx.fillStyle=KIND_COL[f.kind]||'#e8f6ee'; ctx.beginPath(); ctx.arc(p.x,p.y,R*(ic?0.011:0.007),0,7); ctx.fill();
       if(ic && ZOOMS[zi]<=180){ ctx.font=font(R*0.034,'700'); ctx.textAlign='left'; ctx.lineWidth=3*k; ctx.strokeStyle='rgba(0,0,0,.75)'; ctx.strokeText(f.short,p.x+R*0.016,p.y-R*0.012); ctx.fillText(f.short,p.x+R*0.016,p.y-R*0.012); }
       continue; }
@@ -1423,8 +1433,8 @@ function drawMap(g){
     ctx.beginPath(); ctx.moveTo(0,-L*0.2); ctx.lineTo(-L*0.3,L*0.5); ctx.lineTo(L*0.3,L*0.5); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   // linea di rotta e aereo
-  const AP=pan?toS(acA.E,acA.N):{x:ax,y:ay}, trR=pan?((S.trk!=null)?S.trk:S.hdg)*D2R:0;
-  ctx.save(); ctx.translate(AP.x,AP.y); ctx.rotate(trR); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.5*k; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-R*(pan?0.5:1.3)); ctx.stroke(); ctx.restore();
+  const AP=pan?toS(acA.E,acA.N):{x:ax,y:ay}, trR=nu?((S.trk!=null)?S.trk:S.hdg)*D2R:0;
+  ctx.save(); ctx.translate(AP.x,AP.y); ctx.rotate(trR); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.5*k; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-R*(nu?0.5:1.3)); ctx.stroke(); ctx.restore();
   ctx.save(); ctx.translate(AP.x,AP.y); ctx.rotate(trR); const s=R*0.07;
   ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=1.6*k;
   ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(s*0.12,-s*0.55); ctx.lineTo(s*0.12,-s*0.2); ctx.lineTo(s*0.85,s*0.1); ctx.lineTo(s*0.85,s*0.25); ctx.lineTo(s*0.12,s*0.1);
@@ -1433,7 +1443,7 @@ function drawMap(g){
   ctx.fill(); ctx.stroke(); ctx.restore();
   // dati
   const bw=R*0.30, bh=R*0.105, ty=CY-R*0.86;
-  const tt=pan?'NORD ↑':(S.trk!=null?'TRK ':'PRUA ')+String(Math.round(wrap360(t*R2D))).padStart(3,'0')+'°';
+  const tt=nu?'NORD ↑':(S.trk!=null?'TRK ':'PRUA ')+String(Math.round(wrap360(t*R2D))).padStart(3,'0')+'°';
   ctx.font=font(R*0.068,'700'); const tw=Math.max(R*0.30, ctx.measureText(tt).width+R*0.06);   // il riquadro si allarga col testo
   infoBox(CX-tw/2,ty,tw,bh,'#fff');
   ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -4395,8 +4405,36 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
     if(Math.abs(dx)>12||Math.abs(e.clientY-g0.y)>12) g0.moved=true;
     if(PAGE==='map'){ if(g0.moved){ clearTimeout(g0.lt); PH.panBy(cvm,e.clientX-(g0.px??g0.x),e.clientY-(g0.py??g0.y)); g0.px=e.clientX; g0.py=e.clientY; } return; }
     const steps=Math.trunc((dx-g0.acc)/42); if(steps){ for(let i=0;i<Math.abs(steps);i++) rotate(Math.sign(steps)); g0.acc+=steps*42; } });
-  cvm.addEventListener('pointerup',ev=>{ if(!g0) return; clearTimeout(g0.lt); if(!g0.moved&&!g0.long){ if(!(PH.trfTap&&PH.trfTap(cvm,ev))) push(); } g0=null; });
+  cvm.addEventListener('pointerup',ev=>{ if(!g0) return; clearTimeout(g0.lt); if(!g0.moved&&!g0.long){ if(!(PH.trfTap&&PH.trfTap(cvm,ev)) && !PH.fldTap(cvm,ev)) push(); } g0=null; });
   cvm.addEventListener('pointercancel',()=>{ if(g0) clearTimeout(g0.lt); g0=null; });
+  // scheda del campo toccato sulla mappa: pista e lato del circuito scelti prima, poi «Avvicinamento» (diretto al campo e circuito pronto)
+  PH.fldClose=function(){ const c=el('phFld'); if(c) c.remove(); };
+  PH.fldTap=function(cv,ev){
+    if(el('phFld')){ PH.fldClose(); return true; }                       // un tocco fuori chiude la scheda, senza aprire il menu
+    if(PAGE!=='map' || !menuEl.hidden || PROMPT || !PH.fldHits || !PH.fldHits.length) return false;
+    const r=cv.getBoundingClientRect(), k2=cv.width/(r.width||1), x=(ev.clientX-r.left)*k2, y=(ev.clientY-r.top)*k2;
+    let best=null, bd=26*k2; for(const h of PH.fldHits){ const d=Math.hypot(h.x-x,h.y-y); if(d<bd){ bd=d; best=h.f; } }
+    if(!best) return false; PH.fldCard(best); return true; };
+  PH.fldCard=function(f){
+    PH.fldClose(); const st={rwy:'AUTO',side:'AUTO'}, d=distBrg({lat:S.lat,lon:S.lon},f), esc=t=>String(t).replace(/[<&>]/g,c=>({'<':'&lt;','&':'&amp;','>':'&gt;'}[c]));
+    const c=document.createElement('div'); c.id='phFld'; c.className='ph-fld'; c.setAttribute('role','dialog');
+    const has=f.ends&&f.ends.length, bt=(g,v,l)=>`<button type="button" class="ph-btn" data-g="${g}" data-v="${v}" aria-pressed="${st[g]===v}">${l}</button>`;
+    c.innerHTML=`<h4>${esc(f.name||f.short)}</h4><p class="ph-sub">${esc(f.short)} · ${f.elevUnknown?'quota non nota':Math.round(f.elev/FT2M)+' ft'} · ${(d.d/1000).toFixed(d.d<20000?1:0)} km · ${String(Math.round(wrap360(d.brg))).padStart(3,'0')}°</p>`+
+      (has?`<div class="ph-fr"><span>Pista</span>${bt('rwy','AUTO','Auto')}${f.ends.map(e=>bt('rwy',e.id,esc(e.id))).join('')}</div>
+        <div class="ph-fr"><span>Circuito</span>${bt('side','AUTO','Auto')}${bt('side','L','Sinistro')}${bt('side','R','Destro')}</div>`
+        :'<p class="ph-sub">Pista non nei dati: solo il diretto, poi sorvola e verifica.</p>')+
+      `<div class="ph-fr"><button type="button" class="ph-btn pri" id="phFldGo">${has?'Avvicinamento':'Diretto'}</button><button type="button" class="ph-btn" id="phFldX">Chiudi</button></div>`+
+      (has?'<p class="ph-sub" style="margin:6px 0 0">Auto: pista col vento, lato del campo. Prima di entrare verifica pista e circuito in uso.</p>':'');
+    c.onclick=e=>{ e.stopPropagation(); const b=e.target.closest('[data-g]'); if(!b) return; st[b.dataset.g]=b.dataset.v;
+      c.querySelectorAll(`[data-g=${b.dataset.g}]`).forEach(x=>x.setAttribute('aria-pressed',x===b)); };
+    ['pointerdown','pointerup'].forEach(n=>c.addEventListener(n,e=>e.stopPropagation()));
+    el('unit').appendChild(c);
+    el('phFldX').onclick=e=>{ e.stopPropagation(); PH.fldClose(); };
+    el('phFldGo').onclick=e=>{ e.stopPropagation(); PH.fldClose(); PH.dctSmart(f);
+      if(has){ NAV.rwyMode=st.rwy; NAV.side=st.side; if(NAV.app) replan(); saveNav(); }
+      PH.act&&PH.act(`avvicinamento ${f.short}: pista ${st.rwy}, lato ${st.side}`);
+      if(has) toast(`AVVICINAMENTO ${f.short} · PISTA ${st.rwy==='AUTO'?'AUTO':st.rwy} · CIRCUITO ${st.side==='AUTO'?'AUTO':(st.side==='L'?'SINISTRO':'DESTRO')}`); };
+  };
   // mappa libera: trascinando col dito si sposta la vista (nord in alto); lo zoom resta sul punto guardato
   PH.pan=null;
   PH.panBy=function(cv,dxc,dyc){ const rc=cv.getBoundingClientRect(), f=cv.width/(rc.width||1), sc=PH.mapSc||1;
@@ -4407,6 +4445,13 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
   PH.panHome=function(){ PH.pan=null; MR.zi=-1; PH.panBtn(); toastShow('MAPPA CENTRATA SULL\'AEREO'); };
   const pb=document.createElement('button'); pb.type='button'; pb.id='phPanHome'; pb.className='ph-panhome'; pb.textContent='⌖'; pb.title='Centra sull\'aereo'; pb.setAttribute('aria-label','Centra la mappa sull\'aereo'); pb.hidden=true;
   pb.onclick=e=>{ e.stopPropagation(); PH.panHome(); }; zb.appendChild(pb);
+  // orientamento della mappa: rotta in alto (l'aereo sta fermo e gira la mappa) oppure nord in alto (la mappa sta ferma e gira l'aereo)
+  PH.nordSu=!!lsGet('ia517p_nordsu',false);
+  const nb=document.createElement('button'); nb.type='button'; nb.id='phNord'; nb.className='ph-nord';
+  PH.nordBtn=function(){ nb.textContent=PH.nordSu?'N↑':'TRK↑'; nb.setAttribute('aria-pressed',PH.nordSu); nb.title=nb.ariaLabel=PH.nordSu?'Mappa con il nord in alto: tocca per la rotta in alto':'Mappa con la rotta in alto: tocca per il nord in alto'; };
+  nb.onclick=e=>{ e.stopPropagation(); PH.nordSu=!PH.nordSu; lsSet('ia517p_nordsu',PH.nordSu); if(PH.pan){ PH.pan=null; MR.zi=-1; PH.panBtn(); } PH.nordBtn();
+    PH.act&&PH.act('mappa: '+(PH.nordSu?'nord in alto':'rotta in alto')); toastShow(PH.nordSu?'MAPPA · NORD IN ALTO':'MAPPA · ROTTA IN ALTO'); };
+  PH.nordBtn(); zb.insertBefore(nb,zb.firstChild);
   PH.panBtn=function(){ pb.hidden=!PH.pan; };
   // seconda vista (schermo diviso): trascinare sposta la mappa allo stesso modo
   { let d2=null; cvz.addEventListener('pointerdown',e=>{ d2={x:e.clientX,y:e.clientY,moved:false}; });
@@ -4788,6 +4833,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.212","Mappa: nuovo tasto in basso a destra per scegliere «rotta in alto» (TRK↑: l'aereo resta fermo e gira la mappa) o «nord in alto» (N↑: la mappa resta ferma e gira l'aereo); la scelta resta. Avvicinamento a un campo qualsiasi: tocca il campo sulla mappa, scegli pista e lato del circuito (o lascia Auto) e tocca «Avvicinamento»: diretto al campo e circuito pronto, anche se non è la destinazione del piano."],
   ["1.0.211","Terreno davanti a voce meno ripetitivo. Prima «TERRENO A … KM · SALI A … FT» si ripeteva ogni 8 secondi (5, 4, 3, 1 km, 900, 500 m). Ora la voce lo dice al primo avviso, quando passi le soglie scelte e se la quota da raggiungere sale; sullo schermo resta sempre aggiornato. Di serie 5 e 1 km; si cambia in Impostazioni › Avvisi (5-3-1 km, 3-1 km o ogni 8 s come prima) e in volo dal tasto TERRENO A VOCE. Gli allarmi rossi di terreno parlano sempre come prima."],
   ["1.0.210","Diario di volo: ora un volo si può cancellare. Impostazioni › Diario di volo: spunta i voli (per esempio uno partito per sbaglio in macchina), tocca «Cancella» e poi conferma. Spariscono dal diario insieme alla traccia."],
   ["1.0.209","Aggiornamenti: chi ha installato dal Play Store non vede più la proposta di scaricare l’APK da GitHub, che poi non si poteva installare. L’app chiede ad Android da dove può aggiornarsi e usa quello."],
@@ -5705,7 +5751,7 @@ PH.trfDraw=function(){
 // traffico sulla mappa mobile: stessa scala e stessa rotazione (traccia in alto) di drawMap
 PH.trfMap=function(){
   const T=PH.TRF, ev=T.view; if(!T.on || !ev || !ev.length || !ctx || (PH.lyr&&PH.lyr.trf===false)){ if(ctx===PH.ctxMain) T.mapHits=[]; return; }   // livello spento: gli avvisi restano
-  const pan=PH.pan, t0=pan?0:((S.trk!=null)?S.trk:S.hdg)*D2R, rng=ZOOMS[zi]*1000, sc=1.3*R/rng, ax=CX, ay=CY+(pan?0:0.3*R), ct=Math.cos(t0), st=Math.sin(t0);
+  const pan=PH.pan, nu=!!(pan||PH.nordSu), t0=nu?0:((S.trk!=null)?S.trk:S.hdg)*D2R, rng=ZOOMS[zi]*1000, sc=1.3*R/rng, ax=CX, ay=CY+(nu?0:0.3*R), ct=Math.cos(t0), st=Math.sin(t0);
   const pE=pan?pan.E:0, pN=pan?pan.N:0, main=ctx===PH.ctxMain; if(main) T.mapHits=[];
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();                  // mappa a tutto riquadro
   const s=Math.max(8,R*0.05);
