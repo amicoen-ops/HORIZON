@@ -4421,7 +4421,8 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
     const has=f.ends&&f.ends.length, bt=(g,v,l)=>`<button type="button" class="ph-btn" data-g="${g}" data-v="${v}" aria-pressed="${st[g]===v}">${l}</button>`;
     c.innerHTML=`<h4>${esc(f.name||f.short)}</h4><p class="ph-sub">${esc(f.short)} · ${f.elevUnknown?'quota non nota':Math.round(f.elev/FT2M)+' ft'} · ${(d.d/1000).toFixed(d.d<20000?1:0)} km · ${String(Math.round(wrap360(d.brg))).padStart(3,'0')}°</p>`+
       (has?`<div class="ph-fr"><span>Pista</span>${bt('rwy','AUTO','Auto')}${f.ends.map(e=>bt('rwy',e.id,esc(e.id))).join('')}</div>
-        <div class="ph-fr"><span>Circuito</span>${bt('side','AUTO','Auto')}${bt('side','L','Sinistro')}${bt('side','R','Destro')}</div>`
+        <div class="ph-fr"><span>Circuito</span>${bt('side','AUTO','Auto')}${bt('side','L','Sinistro')}${bt('side','R','Destro')}</div>
+        <div class="ph-fr"><span>Finale</span><button type="button" class="ph-btn" id="phFldFin" aria-pressed="${!!(PH.lyr&&PH.lyr.finale===true)}">Disegna la finale lunga</button></div>`
         :'<p class="ph-sub">Pista non nei dati: solo il diretto, poi sorvola e verifica.</p>')+
       `<div class="ph-fr"><button type="button" class="ph-btn pri" id="phFldGo">${has?'Avvicinamento':'Diretto'}</button><button type="button" class="ph-btn" id="phFldX">Chiudi</button></div>`+
       (has?'<p class="ph-sub" style="margin:6px 0 0">Auto: pista col vento, lato del campo. Prima di entrare verifica pista e circuito in uso.</p>':'');
@@ -4430,6 +4431,7 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
     ['pointerdown','pointerup'].forEach(n=>c.addEventListener(n,e=>e.stopPropagation()));
     el('unit').appendChild(c);
     el('phFldX').onclick=e=>{ e.stopPropagation(); PH.fldClose(); };
+    if(el('phFldFin')) el('phFldFin').onclick=e=>{ e.stopPropagation(); PH.lyr.finale=PH.lyr.finale!==true; lsSet('ia517p_lyr',PH.lyr); e.currentTarget.setAttribute('aria-pressed',PH.lyr.finale); PH.act&&PH.act('livello finale'); };
     el('phFldGo').onclick=e=>{ e.stopPropagation(); PH.fldClose(); PH.dctSmart(f);
       if(has){ NAV.rwyMode=st.rwy; NAV.side=st.side; if(NAV.app) replan(); saveNav(); }
       PH.act&&PH.act(`avvicinamento ${f.short}: pista ${st.rwy}, lato ${st.side}`);
@@ -4833,6 +4835,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.213","Finale lunga, a scelta: sulla mappa l'asse della pista prolungato dalla soglia, con tacche a 1, 2 e 3 km e la quota di riferimento a ogni tacca. Si accende dal tasto livelli (FINALE LUNGA) o dalla scheda del campo toccato sulla mappa. È solo un disegno di riferimento, senza avvisi: la pendenza è quella del circuito dell'app."],
   ["1.0.212","Mappa: nuovo tasto in basso a destra per scegliere «rotta in alto» (TRK↑: l'aereo resta fermo e gira la mappa) o «nord in alto» (N↑: la mappa resta ferma e gira l'aereo); la scelta resta. Avvicinamento a un campo qualsiasi: tocca il campo sulla mappa, scegli pista e lato del circuito (o lascia Auto) e tocca «Avvicinamento»: diretto al campo e circuito pronto, anche se non è la destinazione del piano."],
   ["1.0.211","Terreno davanti a voce meno ripetitivo. Prima «TERRENO A … KM · SALI A … FT» si ripeteva ogni 8 secondi (5, 4, 3, 1 km, 900, 500 m). Ora la voce lo dice al primo avviso, quando passi le soglie scelte e se la quota da raggiungere sale; sullo schermo resta sempre aggiornato. Di serie 5 e 1 km; si cambia in Impostazioni › Avvisi (5-3-1 km, 3-1 km o ogni 8 s come prima) e in volo dal tasto TERRENO A VOCE. Gli allarmi rossi di terreno parlano sempre come prima."],
   ["1.0.210","Diario di volo: ora un volo si può cancellare. Impostazioni › Diario di volo: spunta i voli (per esempio uno partito per sbaglio in macchina), tocca «Cancella» e poi conferma. Spariscono dal diario insieme alla traccia."],
