@@ -155,3 +155,16 @@ jobs:
           track: internal
           status: ${{ vars.PLAY_STATUS || 'completed' }}
           whatsNewDirectory: docs/play/novita
+
+      # Deciso con l'autore (8/12/2026): ogni versione compilata va da sola in Produzione, senza aprire Play Console.
+      # Per fermarlo: variabile del repository PLAY_PRODUZIONE = no (resta il lancio a mano di «Promuovi in Produzione»).
+      # Se Google rifiuta, la compilazione resta valida: la versione è comunque nei Test interni.
+      - name: Manda in Produzione su Google Play
+        if: steps.play.outputs.ok == 'true' && vars.PLAY_PRODUZIONE != 'no'
+        continue-on-error: true
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSIONE: ${{ github.run_number }}
+        run: |
+          pip install --quiet google-api-python-client google-auth
+          python3 tools/promuovi_play.py

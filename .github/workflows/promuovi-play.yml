@@ -1,4 +1,4 @@
-# Porta in Produzione su Google Play una versione già nei Test interni. Si lancia a mano: Actions › «Promuovi in Produzione».
+# Porta in Produzione su Google Play una versione già nei Test interni. Di norma lo fa da sola la compilazione (build-apk.yml); questo resta per rifarlo a mano: Actions › «Promuovi in Produzione».
 name: Promuovi in Produzione
 on:
   workflow_dispatch:
