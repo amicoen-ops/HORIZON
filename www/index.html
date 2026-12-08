@@ -202,13 +202,13 @@
   .ph-zoom button:active{background:rgba(255,255,255,.22)}
   .ph-zoom button.ph-nord{font:700 13px/1 system-ui,sans-serif}
   .ph-zoom button.ph-nord[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}
-  .ph-fld{position:absolute;left:3%;right:3%;bottom:3%;z-index:8;background:rgba(10,14,20,.94);border:1px solid #3a4250;border-radius:14px;padding:12px;color:var(--ink);font:400 14px system-ui,sans-serif}
-  .ph-fld h4{margin:0 0 2px;font:700 17px system-ui,sans-serif}
-  .ph-fld .ph-sub{margin:0 0 8px}
-  .ph-fld .ph-fr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
-  .ph-fld .ph-fr>span{width:64px;color:#9aa4b2}
-  .ph-fld .ph-btn{min-width:54px}
-  .ph-fld .ph-btn[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+  .ph-fcard{position:absolute;left:3%;right:3%;bottom:3%;z-index:8;background:rgba(10,14,20,.94);border:1px solid #3a4250;border-radius:14px;padding:12px;color:var(--ink);font:400 14px system-ui,sans-serif}
+  .ph-fcard h4{margin:0 0 2px;font:700 17px system-ui,sans-serif}
+  .ph-fcard .ph-sub{margin:0 0 8px}
+  .ph-fcard .ph-fr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .ph-fcard .ph-fr>span{width:64px;color:#9aa4b2}
+  .ph-fcard .ph-btn{min-width:54px}
+  .ph-fcard .ph-btn[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
   .ph-range{display:flex;flex-direction:column;gap:6px;width:100%}
   .ph-range input{width:100%;accent-color:#ff4fd8}
   .ph-stat{cursor:default}
@@ -4417,7 +4417,7 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
     if(!best) return false; PH.fldCard(best); return true; };
   PH.fldCard=function(f){
     PH.fldClose(); const st={rwy:'AUTO',side:'AUTO'}, d=distBrg({lat:S.lat,lon:S.lon},f), esc=t=>String(t).replace(/[<&>]/g,c=>({'<':'&lt;','&':'&amp;','>':'&gt;'}[c]));
-    const c=document.createElement('div'); c.id='phFld'; c.className='ph-fld'; c.setAttribute('role','dialog');
+    const c=document.createElement('div'); c.id='phFld'; c.className='ph-fcard'; c.setAttribute('role','dialog');
     const has=f.ends&&f.ends.length, bt=(g,v,l)=>`<button type="button" class="ph-btn" data-g="${g}" data-v="${v}" aria-pressed="${st[g]===v}">${l}</button>`;
     c.innerHTML=`<h4>${esc(f.name||f.short)}</h4><p class="ph-sub">${esc(f.short)} · ${f.elevUnknown?'quota non nota':Math.round(f.elev/FT2M)+' ft'} · ${(d.d/1000).toFixed(d.d<20000?1:0)} km · ${String(Math.round(wrap360(d.brg))).padStart(3,'0')}°</p>`+
       (has?`<div class="ph-fr"><span>Pista</span>${bt('rwy','AUTO','Auto')}${f.ends.map(e=>bt('rwy',e.id,esc(e.id))).join('')}</div>
@@ -4835,6 +4835,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.214","Corretto un difetto delle versioni 212 e 213: nelle schede con campi da compilare (nuovo velivolo, impostazioni) i campi finivano uno sopra l'altro in fondo alla pagina e non si potevano usare. Ora sono tornati al loro posto."],
   ["1.0.213","Finale lunga, a scelta: sulla mappa l'asse della pista prolungato dalla soglia, con tacche a 1, 2 e 3 km e la quota di riferimento a ogni tacca. Si accende dal tasto livelli (FINALE LUNGA) o dalla scheda del campo toccato sulla mappa. È solo un disegno di riferimento, senza avvisi: la pendenza è quella del circuito dell'app."],
   ["1.0.212","Mappa: nuovo tasto in basso a destra per scegliere «rotta in alto» (TRK↑: l'aereo resta fermo e gira la mappa) o «nord in alto» (N↑: la mappa resta ferma e gira l'aereo); la scelta resta. Avvicinamento a un campo qualsiasi: tocca il campo sulla mappa, scegli pista e lato del circuito (o lascia Auto) e tocca «Avvicinamento»: diretto al campo e circuito pronto, anche se non è la destinazione del piano."],
   ["1.0.211","Terreno davanti a voce meno ripetitivo. Prima «TERRENO A … KM · SALI A … FT» si ripeteva ogni 8 secondi (5, 4, 3, 1 km, 900, 500 m). Ora la voce lo dice al primo avviso, quando passi le soglie scelte e se la quota da raggiungere sale; sullo schermo resta sempre aggiornato. Di serie 5 e 1 km; si cambia in Impostazioni › Avvisi (5-3-1 km, 3-1 km o ogni 8 s come prima) e in volo dal tasto TERRENO A VOCE. Gli allarmi rossi di terreno parlano sempre come prima."],
