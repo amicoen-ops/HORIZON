@@ -285,7 +285,7 @@
   .ph-more[hidden]{display:none}
   .ph-more-g{width:min(560px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 12px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px));background:#121a22;border-top:2px solid var(--cyan);border-radius:16px 16px 0 0}
   .ph-more-g button{min-height:74px;border-radius:14px;border:2px solid #3a4a5a;background:#1b2530;color:#eef3f8;font:800 17px "Oxanium",system-ui,sans-serif;letter-spacing:.04em;display:flex;align-items:center;justify-content:center;gap:10px}
-  .ph-more-g button i{font-style:normal;font-size:24px} .ph-more-g button:active{background:#2a3846}
+  .ph-more-g button i{font-style:normal;font-size:24px} .ph-more-g button i svg,.ph-nav button i svg{display:block;width:1.2em;height:1.2em;margin:0 auto} .ph-more-g button:active{background:#2a3846}
   .ph-more-g button.x{border-color:var(--mag);color:#ffd6f8}
   .ph-more-g button{min-width:0;padding:0 6px;overflow:hidden;line-height:1.1;text-align:center}
   /* schermi stretti (es. 351 px, o carattere di sistema grande): icona sopra e scritta più piccola, niente sborda */
@@ -4835,6 +4835,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.219","Menu con segni nuovi: pittogrammi tecnici a tratto, tutti dello stesso stile, al posto dei simboli colorati. Cambia solo l'aspetto: i tasti sono gli stessi e stanno dove erano."],
   ["1.0.218","Altre due funzioni a scelta (Impostazioni › Funzioni a scelta). Rotta col dito: sulla mappa tieni premuto un punto per andarci diretto, per passarci prima della destinazione o per aggiungerlo in fondo alla rotta; su un punto di rotta puoi toglierlo o spostarlo. Documenti del campo: nella scheda del campo toccato sulla mappa, «Note e documenti» tiene i tuoi appunti e le tue immagini (foto, carta di avvicinamento), solo sul telefono."],
   ["1.0.217","Due funzioni a scelta in più (Impostazioni › Funzioni a scelta). Profilo sotto la mappa: una striscia con il terreno davanti e la tua quota, rossa dove il terreno arriva a meno di 500 ft; un tocco apre il profilo verticale intero. Immagine del volo: nel diario il tasto «Immagine» crea un'immagine con traccia e dati del volo da condividere."],
   ["1.0.216","Diario completo, a scelta (Impostazioni › Funzioni a scelta › Diario completo): atterraggi per ogni volo (di partenza 1, si correggono a mano), riepilogo per velivolo di un periodo a scelta (voli, ore, km, atterraggi) ed esportazione del diario in PDF."],
@@ -5944,6 +5945,33 @@ setTimeout(()=>{ try{ PH.gdlStart(); }catch(e){} },1500);
 // finché non scegli una voce o la chiudi con ✕; non si richiude da sola.
 PH.NAV_MORE=['imp','sim','prof','fuel','info'];
 PH.moreOpen=function(on){ const m=el('phMore'); if(!m) return; m.hidden=!on; const b=el('phNavMore'); if(b) b.setAttribute('aria-expanded',String(!!on)); if(on) PH.act&&PH.act('menu altro'); };
+// Segni dei menu: pittogrammi tecnici a tratto, tutti dello stesso stile (scelta dell'autore, 8/12/2026), al posto di
+// simboli ed emoji che ogni telefono disegnava a modo suo. Chiave = data-v del tasto oppure il suo id.
+PH.icone={
+  imp:'<path d="M3 6h10M17 6h4M3 12h4M11 12h10M3 18h12M19 18h2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  sim:'<path d="M12 3v18M12 9l-8 4v2l8-2 8 2v-2zM9 20l3-1 3 1"/><path d="M3 4h3M3 7h2M18 4h3M19 7h2" stroke-dasharray="1 1.5"/>',
+  prof:'<path d="M2 20l5-8 3 4 4-9 8 13z"/><path d="M2 5h20" stroke-dasharray="3 2"/>',
+  fuel:'<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  trf:'<path d="M12 2v20M12 8l-9 5v2l9-3 9 3v-2zM8.5 21l3.5-1.5 3.5 1.5"/>',
+  more:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  x:'<path d="M5 5l14 14M19 5L5 19"/>',
+  hzEmgBtn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 17.5v.5"/>',
+  hzChkBtn:'<path d="M3 4.5l2 2 3-4M3 11.5l2 2 3-4M3 18.5l2 2 3-4M11 4.5h10M11 11.5h10M11 18.5h10"/>',
+  hzSqBtn:'<path d="M12 3l3 6h-6zM5 13l3 6H2zM19 13l3 6h-6z"/>',
+  hzFreqBtn:'<path d="M12 21V11M8 21h8"/><circle cx="12" cy="9" r="1.6"/><path d="M8 13a6 6 0 0 1 0-8M16 13a6 6 0 0 0 0-8M5 16a10 10 0 0 1 0-14M19 16a10 10 0 0 0 0-14"/>',
+  hzStBtn:'<circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6M12 2v3"/>',
+  hzSegnaBtn:'<path d="M8 3h8l2 18H6z"/><path d="M12 6v3M12 11v3M12 16v3"/>',
+  hzNoteBtn:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 14h7M9 17h4"/>',
+  hzPnAltro:'<circle cx="12" cy="12" r="9"/><path d="M3.5 13.5l17-3M7 12h3l2 2 2-2h3"/>',
+  hzBuioBtn:'<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>',
+  hzS3Altro:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'
+};
+PH.icoApplica=function(){ try{ document.querySelectorAll('#phMore button, .ph-nav button').forEach(b=>{ const i=b.querySelector('i'); if(!i||i.dataset.ico) return;
+    const k=PH.icone[b.id]?b.id:(b.hasAttribute('data-x')?'x':b.dataset.v); if(!PH.icone[k]) return; i.dataset.ico=k; i.setAttribute('aria-hidden','true');
+    i.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+PH.icone[k]+'</svg>'; }); }catch(e){} };
+{ const mo=PH.moreOpen; PH.moreOpen=function(on){ if(on) PH.icoApplica(); return mo.apply(this,arguments); }; }
+window.addEventListener('load',()=>{ PH.icoApplica(); setTimeout(PH.icoApplica,1500); });
 { const origShow=PH.show;
   PH.show=function(v){
     if(v==='more'){ PH.moreOpen(el('phMore').hidden); return; }
