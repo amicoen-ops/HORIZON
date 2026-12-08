@@ -133,6 +133,8 @@ const G=[
     <p>Gli assi del giroscopio si riconoscono da soli (alcuni Android li danno in un altro ordine): girando il telefono nei primi secondi lo Stato passa da «in verifica» a «riconosciuti». Se l'orizzonte fa cose strane: Impostazioni › Registrazione dei sensori › «Registra 20 s e invia».</p>`},
   {id:'mappa',t:'Mappa, terreno e planata',h:`
     <p>PAGINA passa alla mappa. Zoom con due dita o con + e −; trascinando la mappa smette di seguire l'aereo, il tasto ⌖ la riporta sull'aereo.</p>
+    <p>Il tasto <b>TRK↑ / N↑</b> sceglie l'orientamento: con <b>TRK↑</b> la rotta è in alto, l'aereo resta fermo e la mappa gira sotto; con <b>N↑</b> il nord è in alto, la mappa resta ferma e gira l'aereo. La scelta resta memorizzata.</p>
+    <p><b>Avvicinamento a un campo</b>: tocca un campo sulla mappa, scegli la pista e il lato del circuito (o lascia Auto) e tocca «Avvicinamento»: parte il diretto e il circuito è già quello scelto, anche se il campo non è la destinazione del piano. Prima di entrare verifica sempre pista e circuito in uso.</p>
     <p>Terreno in <b>rosso</b> se è a meno di 60 m sotto di te (o sopra), <b>giallo</b> sotto 180 m. La zona verde tratteggiata è la <b>planata</b>: fin dove arrivi a motore spento, con efficienza del velivolo × 0,75, vento e terreno veri (vedi «Emergenza»).</p>
     <p>Mappe di base: OpenStreetMap, OpenTopoMap, satellite, IGM e ortofoto (Impostazioni › Mappa di base).</p>`},
   {id:'dct',t:'DIRECT TO',h:`
