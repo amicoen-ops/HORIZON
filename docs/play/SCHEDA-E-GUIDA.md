@@ -204,6 +204,8 @@ Attenzione: finché l'APK di GitHub e la versione web restano gratuite, chi le t
 
 Da quando è attivo, ogni compilazione su `main` carica da sola il file `.aab` nel canale **Test interni** della Play Console: i tester ricevono l'aggiornamento dal Play Store, di solito in pochi minuti. La **Produzione** (tutti gli utenti) si manda dal workflow **«Promuovi in Produzione»** (Actions › Promuovi in Produzione › numero della build già nei Test interni), oppure a mano nella Play Console: dalla release dei test interni, *Promuovi release › Produzione*. Il workflow funziona dal 7/12/2026 (1.0.211), dopo aver dato all'account di servizio anche il permesso di produzione (punto 2).
 
+Dall'8/12/2026 la stessa compilazione manda poi la versione anche in **Produzione** (serve il permesso di produzione del punto 2): dopo la revisione di Google arriva a tutti dal Play Store. Per fermarlo: GitHub › Settings › Secrets and variables › Actions › Variables › `PLAY_PRODUZIONE` = `no`.
+
 Da fare una volta sola:
 1. **Google Cloud Console** (console.cloud.google.com), con lo stesso account Google della Play Console:
    - crea un progetto, per esempio «horizon-play», oppure usane uno già esistente;
