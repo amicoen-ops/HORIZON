@@ -101,7 +101,7 @@ function divisore(A,vh){ if(!A){ dv.hidden=true; return; } dv.hidden=false; dv.s
 // (niente mappa né rotta). Due forme (PH.pienoStile): 'pieno' = orizzonte su tutto lo schermo, nastri ai bordi, prua in fondo;
 // 'tondo' = lo strumento classico grande quanto il lato corto, con le caselle dei dati in cifre grandi nello spazio che resta.
 // I tocchi non arrivano allo strumento (niente menu né manopola per sbaglio): un tocco fa solo comparire i tasti, come ALTRO,
-// che spariscono da soli (c'è anche LIVELLA). EXIT è sempre in un angolo, SOS (da tenere premuto) nell'altro. Avvisi e domande restano.
+// che spariscono da soli. EXIT è sempre in un angolo, SOS (da tenere premuto) nell'altro, con LIVELLA sotto, sempre in vista. Avvisi e domande restano.
 PH.pieno=false; PH.pienoStile=lsGet('ia517p_pieno_stile','pieno')==='tondo'?'tondo':'pieno';
 { const s=document.createElement('style'); s.textContent=`
   body.hz-pieno{overflow:hidden!important}
@@ -118,7 +118,9 @@ PH.pieno=false; PH.pienoStile=lsGet('ia517p_pieno_stile','pieno')==='tondo'?'ton
   html body.hz-pieno.hz-tondo .ph-card{padding:10px 14px;display:flex;flex-direction:column;justify-content:center}
   html body.hz-pieno.hz-tondo .ph-card b{font-size:clamp(26px,9vmin,72px)!important;letter-spacing:-.01em;line-height:1.05}
   html body.hz-pieno.hz-tondo .ph-card span{font-size:clamp(12px,3.2vmin,18px)!important} html body.hz-pieno.hz-tondo .ph-card small{font-size:clamp(11px,2.8vmin,16px)}
-  #hzPnSos,#hzPnExit,#hzPnMenu{display:none}
+  #hzPnSos,#hzPnExit,#hzPnMenu,#hzPnLvl{display:none}
+  body.hz-pieno #hzPnLvl{display:block;position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(62px + env(safe-area-inset-top,0px));z-index:7;margin:0;min-height:42px;min-width:72px}
+  body.ph-land.hz-pieno:not(.hz-tondo) #hzPnLvl{left:calc(23vh + env(safe-area-inset-left,0px))}
   body.hz-pieno #hzPnSos{display:block;position:absolute;left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:7;margin:0;min-height:46px;min-width:72px}
   body.hz-pieno #hzPnExit{display:block;position:absolute;right:calc(8px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));z-index:7;min-height:46px;min-width:72px;padding:0 12px;border-radius:10px;border:2px solid rgba(255,255,255,.7);background:rgba(7,10,15,.72);color:#fff;font:800 15px "Oxanium",system-ui,sans-serif;letter-spacing:.08em;cursor:pointer}
   body.ph-land.hz-pieno:not(.hz-tondo) #hzPnSos{left:calc(23vh + env(safe-area-inset-left,0px))} body.ph-land.hz-pieno:not(.hz-tondo) #hzPnExit{right:calc(27vh + env(safe-area-inset-right,0px))}
@@ -132,6 +134,8 @@ PH.pieno=false; PH.pienoStile=lsGet('ia517p_pieno_stile','pieno')==='tondo'?'ton
 { const mk=(tag,id,txt)=>{ const e=document.createElement(tag); if(tag==='button') e.type='button'; e.id=id; e.textContent=txt; un.appendChild(e); return e; };
   const sos=mk('button','hzPnSos','SOS'); sos.className='hz-sos'; sos.setAttribute('aria-label','Emergenza: tieni premuto');
   const exit=mk('button','hzPnExit','EXIT'); exit.setAttribute('aria-label','Esci dal solo orizzonte'); exit.onclick=()=>PH.pienoSet(false);
+  // LIVELLA sempre in vista sotto SOS (chiesto dall'autore, 8/12/2026): prima c'era solo tra i tasti che compaiono al tocco
+  const lvl=mk('button','hzPnLvl','LIVELLA'); lvl.className='ph-lvl'; lvl.setAttribute('aria-label','Livella l\'assetto'); lvl.onclick=e=>{ e.stopPropagation(); const l=document.getElementById('phLvl'); if(l) l.click(); };
   const menu=mk('div','hzPnMenu','');
   let tm=0;
   const chiudi=()=>{ clearTimeout(tm); menu.classList.remove('on'); };
@@ -142,7 +146,7 @@ PH.pieno=false; PH.pienoStile=lsGet('ia517p_pieno_stile','pieno')==='tondo'?'ton
     menu.classList.add('on'); clearTimeout(tm); tm=setTimeout(chiudi,6000); };
   PH.pienoMenu=v=>v?apri():chiudi();
   // Tocchi: quelli su avvisi, domande, tasti nostri passano; gli altri si fermano qui. Tocco breve = compaiono i tasti. SOS = tenere premuto 0,8 s.
-  const libero=t=>!!(t&&t.closest&&t.closest('.prompt,.ph-flags,.ph-alert,.ph-wait,#hzPnMenu,#hzPnExit'));
+  const libero=t=>!!(t&&t.closest&&t.closest('.prompt,.ph-flags,.ph-alert,.ph-wait,#hzPnMenu,#hzPnExit,#hzPnLvl'));
   let t=0, p=null;
   const via=()=>{ if(t){ clearTimeout(t); t=0; } p=null; sos.classList.remove('hold'); };
   un.addEventListener('pointerdown',e=>{ if(!PH.pieno||libero(e.target)) return; e.stopPropagation(); via();
