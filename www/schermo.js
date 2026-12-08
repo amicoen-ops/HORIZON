@@ -146,7 +146,7 @@ PH.pieno=false; PH.pienoStile=lsGet('ia517p_pieno_stile','pieno')==='tondo'?'ton
     menu.classList.add('on'); clearTimeout(tm); tm=setTimeout(chiudi,6000); };
   PH.pienoMenu=v=>v?apri():chiudi();
   // Tocchi: quelli su avvisi, domande, tasti nostri passano; gli altri si fermano qui. Tocco breve = compaiono i tasti. SOS = tenere premuto 0,8 s.
-  const libero=t=>!!(t&&t.closest&&t.closest('.prompt,.ph-flags,.ph-alert,.ph-wait,#hzPnMenu,#hzPnExit,#hzPnLvl'));
+  const libero=t=>!!(t&&t.closest&&t.closest('.prompt,.ph-flags,.ph-alert,.ph-wait,#hzPnMenu,#hzPnExit,#hzPnLvl,#hzGaB,#hzGaP'));
   let t=0, p=null;
   const via=()=>{ if(t){ clearTimeout(t); t=0; } p=null; sos.classList.remove('hold'); };
   un.addEventListener('pointerdown',e=>{ if(!PH.pieno||libero(e.target)) return; e.stopPropagation(); via();

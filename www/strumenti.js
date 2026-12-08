@@ -3,6 +3,7 @@
 //
 // STRUMENTI CLASSICI, funzione a scelta («strumenti», spenta di serie). Sulla mappa un tasto in alto a sinistra apre un
 // pannello di strumenti rotondi: velocità al suolo, orizzonte, altimetro, variometro, bussola, virata e sbandamento.
+// Il tasto c'è anche nel solo orizzonte (sotto SOS e LIVELLA), chiesto dall'autore l'8/12/2026.
 // Il pilota sceglie quali mostrare («Scegli»): meno strumenti, pannello più piccolo e più mappa libera.
 // Il pannello non supera metà mappa: gli avvisi disegnati al centro (traffico, terreno) restano sempre in vista.
 // Sono ripetitori: leggono gli stessi dati dello strumento principale (S) e non toccano avvisi né soglie.
@@ -18,12 +19,14 @@ const salva=()=>lsSet(KEY,st);
   .hz-ga-b{position:absolute;left:3%;top:3%;z-index:7;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(7,8,10,.78);color:#f2f4f7;display:flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .hz-ga-b svg{width:26px;height:26px} .hz-ga-b[aria-pressed=true]{border-color:#33e1ff;color:#33e1ff}
   .hz-ga-p{position:absolute;left:2%;top:2%;z-index:7;background:rgba(3,5,9,.93);border:1px solid #3a4250;border-radius:14px;padding:6px;max-width:96%;box-sizing:border-box}
+  body.hz-pieno .hz-ga-b,body.hz-pieno .hz-ga-p{left:calc(8px + env(safe-area-inset-left,0px));top:calc(112px + env(safe-area-inset-top,0px))}
+  body.ph-land.hz-pieno:not(.hz-tondo) .hz-ga-b,body.ph-land.hz-pieno:not(.hz-tondo) .hz-ga-p{left:calc(23vh + env(safe-area-inset-left,0px))}
   .hz-ga-h{display:flex;gap:6px;justify-content:space-between;margin-bottom:4px}
   .hz-ga-h button,.hz-ga-s button{min-height:36px;border-radius:9px;border:1px solid #3a4250;background:#18212b;color:#e8edf2;font:700 13px system-ui,sans-serif;padding:0 10px}
   .hz-ga-g{display:grid;gap:4px} #unit .hz-ga-g canvas{position:static;display:block}
   .hz-ga-s{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0;min-width:230px} .hz-ga-s button[aria-pressed=true]{border-color:#33e1ff;color:#33e1ff}`; document.head.appendChild(s); }
 const D=Math.PI/180;
-let btn=null, pan=null, tm=null, scegli=false, rot=0, pTrk=null, pT=0;
+let btn=null, pan=null, tm=null, scegli=false, rot=0, pTrk=null, pT=0, modo='';
 const ctxs={};
 function faccia(c,r){ c.clearRect(-r,-r,2*r,2*r); c.beginPath(); c.arc(0,0,r*0.97,0,7); c.fillStyle='#07090c'; c.fill(); c.lineWidth=r*0.035; c.strokeStyle='#4a5260'; c.stroke(); }
 function tacche(c,r,a0,a1,n,ogni,lung){ c.strokeStyle='#f2f4f7'; for(let i=0;i<=n;i++){ const a=a0+(a1-a0)*i/n, g=i%ogni===0; c.lineWidth=r*(g?0.028:0.014); const r1=r*0.9, r2=r*(0.9-(g?lung:lung*0.55));
@@ -81,8 +84,10 @@ function costruisci(){
   const u=document.getElementById('unit'); if(!u) return; if(pan) pan.remove(); for(const k in ctxs) delete ctxs[k];
   pan=document.createElement('div'); pan.className='hz-ga-p'; pan.id='hzGaP'; pan.setAttribute('role','group'); pan.setAttribute('aria-label','Strumenti classici');
   ['pointerdown','pointerup','click'].forEach(n=>pan.addEventListener(n,e=>e.stopPropagation()));
-  const n=st.sel.length, cols=n<=3?1:2, rows=Math.max(1,Math.ceil(n/cols)), U=u.clientWidth, H=u.clientHeight;
-  const px=Math.floor(Math.min(U*(cols===1?0.40:0.21),(H*0.94-60)/rows));
+  // nel solo orizzonte lo strumento è tutto lo schermo: il pannello sta sotto SOS e LIVELLA; col telefono in orizzontale resta a sinistra del centro dell'orizzonte
+  const n=st.sel.length, pieno=!!PH.pieno, U0=u.clientWidth, H0=u.clientHeight, largo=pieno&&U0>H0*1.2, U=pieno?Math.min(U0,H0):U0, H=pieno?H0-112:H0;
+  const cols=largo?(n>1?2:1):(n<=3?1:2), rows=Math.max(1,Math.ceil(n/cols));
+  const px=Math.floor(Math.min(largo?U0*0.3/cols:U*(cols===1?0.40:0.21),(H*0.94-60)/rows));
   pan.innerHTML=`<div class="hz-ga-h"><button type="button" data-a="s" aria-pressed="${scegli}">Scegli</button><button type="button" data-a="x" aria-label="Chiudi gli strumenti">Chiudi</button></div>`+
     (scegli?`<div class="hz-ga-s">${TUTTI.map(t=>`<button type="button" data-k="${t[0]}" aria-pressed="${st.sel.includes(t[0])}">${t[1]}</button>`).join('')}</div>`
       :(n?`<div class="hz-ga-g" style="grid-template-columns:repeat(${cols},${px}px)">${st.sel.map(k=>`<canvas data-k="${k}" style="width:${px}px;height:${px}px" aria-label="${TUTTI.find(t=>t[0]===k)[1]}"></canvas>`).join('')}</div>`:'<p class="ph-sub" style="margin:8px">Nessuno strumento scelto: tocca «Scegli».</p>'));
@@ -95,7 +100,8 @@ function costruisci(){
   disegna();
 }
 function stato(){
-  const on=!!(PH.fnOn&&PH.fnOn('strumenti')) && PH.ui!=='simple' && typeof PAGE!=='undefined' && PAGE==='map';
+  const pieno=!!PH.pieno, on=!!(PH.fnOn&&PH.fnOn('strumenti')) && (pieno || (PH.ui!=='simple' && typeof PAGE!=='undefined' && PAGE==='map'));
+  const m=(pieno?'p':'m')+(PH.pienoStile||'')+(document.body.classList.contains('ph-land')?'l':'v'); if(m!==modo){ modo=m; if(pan){ pan.remove(); pan=null; } }
   if(!on){ if(btn){ btn.remove(); btn=null; } if(pan){ pan.remove(); pan=null; } if(tm){ clearInterval(tm); tm=null; } return; }
   if(!btn){ const u=document.getElementById('unit'); if(!u) return; btn=document.createElement('button'); btn.type='button'; btn.className='hz-ga-b'; btn.id='hzGaB'; btn.setAttribute('aria-label','Strumenti classici');
     btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-5M12 5v1.5M5 12h1.5M17.5 12H19M7 7l1 1"/></svg>';
