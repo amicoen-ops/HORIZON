@@ -39,7 +39,7 @@ jobs:
           echo "window.IA517_BUILD={version:'web ${d}',build:'${h}',channel:'web'};" > sito/version.js
           # spazi aerei d'Italia da openAIP (CC BY-NC 4.0): copia sullo stesso sito, leggibile anche dal browser
           # si scarica in un file a parte e si sposta solo se lo scarico è finito: un file a metà (tempo scaduto) non va sul sito
-          for cc in it fr ch at si; do
+          for cc in it fr ch at si es hr gr; do
             if curl -sSfL --max-time 120 -o scarico.tmp https://storage.openaip.net/openaip-system-exports/${cc}_asp_v2.txt; then mv scarico.tmp sito/dati/${cc}_asp_v2.txt; else rm -f scarico.tmp; echo "openAIP $cc non raggiungibile"; fi
           done
           # spazi aerei di riserva da open flightmaps (OFMA General Users' License): Italia e fascia alpina, per quando openAIP non risponde
@@ -54,7 +54,14 @@ jobs:
             if curl -sSfL --max-time 120 -o scarico.tmp https://storage.openaip.net/openaip-system-exports/${cc}_apt.json; then mv scarico.tmp oa/${cc}_apt.json; else rm -f scarico.tmp; echo "openAIP campi $cc non raggiungibili"; fi
           done
           python3 tools/carburante_openaip.py oa sito/dati/carburante.json || echo "carburante non aggiornato"
-          ls -la sito sito/dati
+          # pacchetti dei campi per paese (OurAirports, pubblico dominio): PREPARAZIONE, l'app non li legge ancora.
+          # Saranno da scaricare solo a scelta del pilota; gli spazi aerei degli stessi paesi sono i file openAIP qui sopra.
+          mkdir -p ourap
+          ok=1; for f in airports runways airport-frequencies; do
+            curl -sSfL --max-time 180 -o ourap/$f.csv https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/$f.csv || ok=0
+          done
+          if [ "$ok" = 1 ]; then python3 tools/pacchetti_paesi.py ourap sito/dati/paesi --data "$(date -u +%F)" || echo "pacchetti dei paesi non aggiornati"; else echo "OurAirports non raggiungibile"; fi
+          ls -la sito sito/dati sito/dati/paesi || true
       # La vecchia «v2» del ramo v2 era rimasta indietro: ora /v2/ porta alla versione attuale (HORIZON 2 è l'app
       # Android di prova con l'orologio Garmin, compilata dagli stessi file della versione 1 più il collegamento).
       - name: /v2/ porta alla versione attuale
