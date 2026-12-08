@@ -120,10 +120,27 @@ jobs:
           gh issue create -R ${{ github.repository }} --title "Compilazione ${{ github.run_number }} fallita" --body-file errore.md || true
 
       - name: Pubblica l'APK
+        id: rilascio
+        continue-on-error: true      # se GitHub rifiuta il tag sul commit (vedi sotto) si riprova senza
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}        # il tag sul commit compilato, non sulla punta di main in quel momento
+          name: HORIZON 1.0.${{ github.run_number }}
+          body: |
+            Scarica il file .apk dal telefono e installalo (sopra la versione precedente, i dati restano).
+            Il file .aab è la versione per il Play Store: si carica in Google Play Console, non si installa sul telefono.
+          files: |
+            HORIZON-1.0.${{ github.run_number }}.apk
+            HORIZON-1.0.${{ github.run_number }}-play-store.aab
+
+      # GitHub rifiuta (403) un tag su un commit i cui file di workflow sono diversi da quelli di main: capita quando,
+      # durante la compilazione, su main arriva un'altra unione che tocca .github/workflows. Allora il tag va sulla punta di main.
+      - name: Pubblica l'APK (secondo tentativo, tag sulla punta di main)
+        if: steps.rilascio.outcome == 'failure'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
           name: HORIZON 1.0.${{ github.run_number }}
           body: |
             Scarica il file .apk dal telefono e installalo (sopra la versione precedente, i dati restano).
