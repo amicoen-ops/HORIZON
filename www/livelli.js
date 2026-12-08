@@ -12,7 +12,7 @@
 (function(){
 'use strict';
 const KEY='ia517p_lyr';
-PH.lyr=Object.assign({asp:true,aspSmart:true,trf:true,campi:true,vrp:true,scia:true,notam:true,meteo:true,prati:true},lsGet(KEY,{}));
+PH.lyr=Object.assign({asp:true,aspSmart:true,trf:true,campi:true,vrp:true,scia:true,notam:true,meteo:true,prati:true,finale:false},lsGet(KEY,{}));
 const salva=()=>lsSet(KEY,PH.lyr);
 const COL=c=>{ c=String(c||'').toUpperCase(); if(/^(P|R)$/.test(c)) return [255,77,77]; if(/^(CTR|A|B|C|D)$/.test(c)) return [79,155,255];
   if(/^(E|RMZ|TMZ)$/.test(c)) return [181,140,255]; if(/^(Q|DANGER)$/.test(c)) return [255,197,49]; if(c==='OFR') return [255,140,60]; return [150,160,172]; };
@@ -58,8 +58,28 @@ function notamDraw(toS){
     if(ZOOMS[zi]<=60){ const t=`NOTAM ${n.subj}${n.lo!=null?' '+(n.lo?n.lo:'SFC')+'–'+n.hi+' ft':''}${att?'':' (più tardi)'}`;
       ctx.lineWidth=3*k; ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.fillStyle='#ffa040'; const y=p.y-Math.max(rp,6*k)-2*k; ctx.strokeText(t,p.x,y); ctx.fillText(t,p.x,y); } }
   ctx.restore(); }
+// ---- finale lunga (a scelta): asse della pista prolungato dalla soglia, con tacche a 1, 2 e 3 km e la quota di riferimento ----
+// La pendenza è quella del circuito dell'app (dalla quota di circuito alla soglia): a 1 km coincide con l'inizio della finale del circuito.
+// Solo disegno: nessun avviso, nessuna voce.
+function finaleDraw(toS){
+  if(PH.lyr.finale!==true||PH.ui==='simple') return; const f=NAV.dest; if(!f||!f.ends||!f.ends.length) return;
+  const e=NAV.app?NAV.app.end:(pickRunway(f)||{}).end; if(!e||!e.C) return;
+  const u={E:Math.sin(e.hdg*D2R),N:Math.cos(e.hdg*D2R)}, T=add(e.C,u,-e.L/2), tg=(NAV.hcFt*FT2M-PAT.TCH)/(2*PAT.Lf+PAT.D);
+  const p0=toS(T.E,T.N), F=add(T,u,-3300), p3=toS(F.E,F.N), px=Math.hypot(p3.x-p0.x,p3.y-p0.y)/3.3; if(px<14*k) return;   // troppo piccola per leggerla
+  const nx=-(p3.y-p0.y)/(px*3.3), ny=(p3.x-p0.x)/(px*3.3);
+  ctx.save(); ctx.lineCap='round'; ctx.setLineDash([10*k,7*k]);
+  for(const [w,c] of [[5*k,'rgba(0,0,0,.6)'],[2.4*k,'#ffffff']]){ ctx.lineWidth=w; ctx.strokeStyle=c; ctx.beginPath(); ctx.moveTo(p0.x,p0.y); ctx.lineTo(p3.x,p3.y); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.font=font(R*0.036,'700'); ctx.textBaseline='middle';
+  for(const km of [1,2,3]){ const q=add(T,u,-km*1000), p=toS(q.E,q.N), l=R*0.03;
+    for(const [w,c] of [[5*k,'rgba(0,0,0,.6)'],[2.4*k,'#ffffff']]){ ctx.lineWidth=w; ctx.strokeStyle=c; ctx.beginPath(); ctx.moveTo(p.x-nx*l,p.y-ny*l); ctx.lineTo(p.x+nx*l,p.y+ny*l); ctx.stroke(); }
+    if(px<34*k) continue;
+    const h=PAT.TCH+km*1000*tg, t=km+' km · '+(f.elevUnknown?'+'+Math.round(h/FT2M/50)*50+' ft sul campo':Math.round((f.elev+h)/FT2M/50)*50+' ft');
+    const sx=nx>=0?1:-1, tx=p.x+sx*Math.abs(nx)*l*1.5+sx*4*k, ty=p.y+sx*ny*l*1.5; ctx.textAlign=sx>0?'left':'right';
+    ctx.lineWidth=3.5*k; ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.fillStyle='#ffffff'; ctx.strokeText(t,tx,ty); ctx.fillText(t,tx,ty); }
+  ctx.restore(); }
 PH.mapUnder=function(toS,sc,c){
   try{ notamDraw(toS); }catch(e){}
+  try{ finaleDraw(toS); }catch(e){}
   if(!PH.lyr.asp) return;
   const rng=ZOOMS[zi]*1000, list=visibili(c,rng); if(!list.length){ try{ PH.vrpDraw&&PH.vrpDraw(toS); }catch(e){} return; }
   const alt=S.alt, z0=terrain(...xy(enu(S.lat,S.lon))), gFt=z0===z0?z0/FT2M:0;
@@ -105,7 +125,7 @@ function pannello(){
     ${T('campi','CAMPI')}${T('vrp','PUNTI VFR','di riporto')}
     ${T('notam','NOTAM','dal Briefing')}${T('meteo','METEO CAMPI','colori VFR dai METAR')}
     <button type="button" data-l="planata" class="${PH.glideOn?'on':''}"><i>${PH.glideOn?'✓':'—'}</i>PLANATA<small>zona raggiungibile</small></button>
-    ${T('prati','PRATI','© OpenStreetMap')}
+    ${T('prati','PRATI','© OpenStreetMap')}${T('finale','FINALE LUNGA','asse pista e quote a 1, 2, 3 km')}
     <button type="button" data-l="base"><i>🗺</i>MAPPA<small>${(PH.BASES[PH.base]||{}).name||PH.base} · tocca per cambiare</small></button>
     <button type="button" data-x class="x"><i>✕</i>CHIUDI</button></div>`;
   document.body.appendChild(d);
