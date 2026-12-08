@@ -1327,7 +1327,7 @@ function drawMap(g){
   const acA=enu(S.lat,S.lon), pan=PH&&PH.pan, nu=!!(pan||(PH&&PH.nordSu)), ac=pan?{E:acA.E+pan.E,N:acA.N+pan.N}:acA, t=nu?0:((S.trk!=null)?S.trk:S.hdg)*D2R, rng=ZOOMS[zi]*1000;   // nu: nord in alto (scelto col tasto o mappa spostata col dito)
   if(MR.hjob){ try{ hazStep(3); }catch(e){ MR.hjob=null; MR.hzOk=false; MR.hzG=null; } }   // pericolo sopra la carta: un pezzo per fotogramma
   if(MR.job || MR.zi!==zi || (PH&&Math.abs(mapCov()-(MR.f||1.8))>0.15) || Math.hypot(ac.E-MR.cE,ac.N-MR.cN)>MR.half*0.22 || Math.abs(S.alt*FT2M-MR.alt)>25 || MR.inh!==inhField()) rasterMap(ac);
-  const sc=1.3*R/rng, ax=CX, ay=CY+(nu?0:0.3*R), ct=Math.cos(t), stt=Math.sin(t); if(PH){ PH.mapSc=sc; if(ctx===PH.ctxMain) PH.fldHits=[]; }
+  const sc=1.3*R/rng, ax=CX, ay=CY+(nu?0:0.3*R), ct=Math.cos(t), stt=Math.sin(t); if(PH){ PH.mapSc=sc; if(ctx===PH.ctxMain){ PH.fldHits=[]; PH.mapT={ax,ay,ct,stt,sc,E:ac.E,N:ac.N}; } }
   const toS=(E,N)=>{ const dE=E-ac.E, dN=N-ac.N; return {x:ax+(dE*ct-dN*stt)*sc, y:ay-(dE*stt+dN*ct)*sc}; };
   const onS=p=>p.x>-R*0.05&&p.x<W+R*0.05&&p.y>-R*0.05&&p.y<H+R*0.05;
   ctx.save(); mapClip();
@@ -4400,7 +4400,7 @@ PH.act=function(a){ if(!PH) return; const t=new Date(); PH.trail.push(t.toTimeSt
   PH.zoomBtns=function(){ const host=PH.ui==='simple'?null:(PAGE==='map'?el('unit'):(PH.split?el('unit2'):null));
     if(host && zb.parentNode!==host) host.appendChild(zb); zb.hidden=!host; };
   cvm.addEventListener('pointerdown',e=>{ if(pts.size>1) return; g0={x:e.clientX,y:e.clientY,t:performance.now(),acc:0,moved:false,long:false};
-    g0.lt=setTimeout(()=>{ if(g0&&!g0.moved){ g0.long=true; closeMenu(); togglePage(); toast(PAGE==='pfd'?'ORIZZONTE':'MAPPA'); } },700); });
+    g0.lt=setTimeout(()=>{ if(g0&&!g0.moved){ g0.long=true; if(PH.ditoLong&&PH.ditoLong(cvm,g0)) return; closeMenu(); togglePage(); toast(PAGE==='pfd'?'ORIZZONTE':'MAPPA'); } },700); });
   cvm.addEventListener('pointermove',e=>{ if(!g0||PH.pinch||g0.long) return; const dx=e.clientX-g0.x;
     if(Math.abs(dx)>12||Math.abs(e.clientY-g0.y)>12) g0.moved=true;
     if(PAGE==='map'){ if(g0.moved){ clearTimeout(g0.lt); PH.panBy(cvm,e.clientX-(g0.px??g0.x),e.clientY-(g0.py??g0.y)); g0.px=e.clientX; g0.py=e.clientY; } return; }
@@ -4835,6 +4835,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.218","Altre due funzioni a scelta (Impostazioni › Funzioni a scelta). Rotta col dito: sulla mappa tieni premuto un punto per andarci diretto, per passarci prima della destinazione o per aggiungerlo in fondo alla rotta; su un punto di rotta puoi toglierlo o spostarlo. Documenti del campo: nella scheda del campo toccato sulla mappa, «Note e documenti» tiene i tuoi appunti e le tue immagini (foto, carta di avvicinamento), solo sul telefono."],
   ["1.0.217","Due funzioni a scelta in più (Impostazioni › Funzioni a scelta). Profilo sotto la mappa: una striscia con il terreno davanti e la tua quota, rossa dove il terreno arriva a meno di 500 ft; un tocco apre il profilo verticale intero. Immagine del volo: nel diario il tasto «Immagine» crea un'immagine con traccia e dati del volo da condividere."],
   ["1.0.216","Diario completo, a scelta (Impostazioni › Funzioni a scelta › Diario completo): atterraggi per ogni volo (di partenza 1, si correggono a mano), riepilogo per velivolo di un periodo a scelta (voli, ore, km, atterraggi) ed esportazione del diario in PDF."],
   ["1.0.215","Funzioni a scelta: in Impostazioni › «Funzioni a scelta» accendi solo quello che ti serve, così ognuno si costruisce la sua versione (spente di serie). Le prime due: Cronometri (due, sopra lo strumento: un tocco avvia e ferma, tenuto premuto azzera) e Traccia magnetica nella casella TRK. Nuova sezione «Dati sul telefono»: carta VFR e spazi aerei con la data, in giallo se più vecchi di 40 giorni. In circuito la casella DESTINAZIONE dice che distanza e tempo sono alla soglia della pista. Catalogo velivoli: il Rotax 912 UL è indicato 80 hp, il 912 ULS 100 hp."],
@@ -5973,6 +5974,7 @@ requestAnimationFrame(frame);
 <script src="funzioni.js"></script>
 <script src="diario.js"></script>
 <script src="aggiunte.js"></script>
+<script src="dito.js"></script>
 <script src="impostazioni.js"></script>
 <script src="emergenza.js"></script>
 <script src="prati-dati.js"></script>
