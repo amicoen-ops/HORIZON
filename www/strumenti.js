@@ -34,21 +34,23 @@ function tacche(c,r,a0,a1,n,ogni,lung){ c.strokeStyle='#f2f4f7'; for(let i=0;i<=
 function testo(c,t,x,y,px,col,peso){ c.font=`${peso||700} ${px}px system-ui,sans-serif`; c.fillStyle=col||'#f2f4f7'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(t,x,y); }
 function lancetta(c,r,a,l,w,col){ c.save(); c.rotate(a); c.beginPath(); c.moveTo(-w,r*0.12); c.lineTo(0,-r*l); c.lineTo(w,r*0.12); c.closePath(); c.fillStyle=col||'#f2f4f7'; c.fill(); c.restore(); c.beginPath(); c.arc(0,0,r*0.06,0,7); c.fillStyle='#2a2f38'; c.fill(); }
 function croce(c,r){ c.strokeStyle='#ff3b30'; c.lineWidth=r*0.07; c.beginPath(); c.moveTo(-r*0.6,-r*0.6); c.lineTo(r*0.6,r*0.6); c.moveTo(r*0.6,-r*0.6); c.lineTo(-r*0.6,r*0.6); c.stroke(); }
+// GPS o quota persi: croce rossa come sull'orizzonte, mai l'ultimo valore rimasto fermo sulla lancetta
+const perso=k=>typeof lost==='function'&&lost(k), noQuota=()=>perso('baro')&&perso('gps'), noTraccia=()=>S.trk!=null&&perso('gps');
 const DIS={
   gs(c,r){ faccia(c,r); const v=S.gs, max=300, a0=-150*D, a1=150*D; tacche(c,r,a0,a1,30,5,0.16);
     for(let x=0;x<=max;x+=50){ const a=a0+(a1-a0)*x/max; testo(c,String(x),Math.sin(a)*r*0.58,-Math.cos(a)*r*0.58,r*0.15); }
     testo(c,'GS',0,-r*0.3,r*0.13,'#ff9d1c'); testo(c,'km/h',0,r*0.62,r*0.11,'#9aa4b2',500);
-    if(v==null||!isFinite(v)){ croce(c,r); return; } testo(c,String(Math.round(v)),0,r*0.36,r*0.2); lancetta(c,r,a0+(a1-a0)*Math.min(v,max)/max,0.8,r*0.035); },
+    if(v==null||!isFinite(v)||perso('gps')){ croce(c,r); return; } testo(c,String(Math.round(v)),0,r*0.36,r*0.2); lancetta(c,r,a0+(a1-a0)*Math.min(v,max)/max,0.8,r*0.035); },
   alt(c,r){ faccia(c,r); tacche(c,r,0,2*Math.PI,50,5,0.14); for(let i=0;i<10;i++){ const a=i*36*D; testo(c,String(i),Math.sin(a)*r*0.62,-Math.cos(a)*r*0.62,r*0.17); }
     testo(c,'ALT',0,-r*0.3,r*0.13,'#ff9d1c'); testo(c,'ft',0,r*0.62,r*0.11,'#9aa4b2',500);
-    const v=S.alt; if(v==null||!isFinite(v)){ croce(c,r); return; }
+    const v=S.alt; if(v==null||!isFinite(v)||noQuota()){ croce(c,r); return; }
     c.fillStyle='#000'; c.strokeStyle='#f2f4f7'; c.lineWidth=r*0.012; c.fillRect(-r*0.3,r*0.24,r*0.6,r*0.24); c.strokeRect(-r*0.3,r*0.24,r*0.6,r*0.24); testo(c,String(Math.round(v/10)*10),0,r*0.365,r*0.18);
     lancetta(c,r,(v/10000)*2*Math.PI,0.45,r*0.055,'#c9cfd8'); lancetta(c,r,((v%1000)/1000)*2*Math.PI,0.8,r*0.032); },
   vsi(c,r){ faccia(c,r); const max=2000, sw=165*D; tacche(c,r,-90*D-sw,-90*D+sw,40,5,0.14);
     for(const x of [-20,-15,-10,-5,0,5,10,15,20]){ const a=-90*D+sw*x/20; testo(c,String(Math.abs(x)),Math.sin(a)*r*0.6,-Math.cos(a)*r*0.6,r*0.15); }
     testo(c,'VSI',r*0.3,-r*0.02,r*0.13,'#ff9d1c'); testo(c,'×100 ft/min',r*0.2,r*0.15,r*0.075,'#9aa4b2',500); testo(c,'SU',-r*0.02,-r*0.3,r*0.1,'#9aa4b2',600); testo(c,'GIÙ',-r*0.02,r*0.3,r*0.1,'#9aa4b2',600);
-    if(S.vs==null||!isFinite(S.vs)){ croce(c,r); return; } const f=Math.max(-max,Math.min(max,S.vs*196.85)); lancetta(c,r,-90*D+sw*f/max,0.8,r*0.032); },
-  hsi(c,r){ faccia(c,r); const h=S.trk!=null?S.trk:S.hdg; if(h==null||!isFinite(h)){ croce(c,r); return; }
+    if(S.vs==null||!isFinite(S.vs)||noQuota()){ croce(c,r); return; } const f=Math.max(-max,Math.min(max,S.vs*196.85)); lancetta(c,r,-90*D+sw*f/max,0.8,r*0.032); },
+  hsi(c,r){ faccia(c,r); const h=S.trk!=null?S.trk:S.hdg; if(h==null||!isFinite(h)||noTraccia()){ croce(c,r); return; }
     c.save(); c.rotate(-h*D); tacche(c,r,0,2*Math.PI,72,2,0.1);
     for(let x=0;x<360;x+=30){ c.save(); c.rotate(x*D); const t=x===0?'N':x===90?'E':x===180?'S':x===270?'W':String(x/10); testo(c,t,0,-r*0.66,r*0.17,x%90===0?'#ff9d1c':'#f2f4f7'); c.restore(); }
     try{ if(NAV.dest){ const b=distBrg({lat:S.lat,lon:S.lon},NAV.dest).brg; c.rotate(b*D); c.fillStyle='#ff46e0'; c.beginPath(); c.moveTo(0,-r*0.93); c.lineTo(-r*0.07,-r*0.78); c.lineTo(r*0.07,-r*0.78); c.closePath(); c.fill(); } }catch(e){}
@@ -68,7 +70,7 @@ const DIS={
       c.strokeStyle='#fff'; c.lineWidth=r*0.018; for(const a of [-60,-30,-20,-10,0,10,20,30,60]){ c.save(); c.rotate(a*D); c.beginPath(); c.moveTo(0,-r*0.95); c.lineTo(0,-r*(a%30===0?0.82:0.88)); c.stroke(); c.restore(); } }
     c.strokeStyle='#ff9d1c'; c.lineWidth=r*0.05; c.lineCap='round'; c.beginPath(); c.moveTo(-r*0.5,0); c.lineTo(-r*0.2,0); c.lineTo(-r*0.2,r*0.07); c.moveTo(r*0.5,0); c.lineTo(r*0.2,0); c.lineTo(r*0.2,r*0.07); c.stroke(); c.fillStyle='#ff9d1c'; c.beginPath(); c.arc(0,0,r*0.03,0,7); c.fill();
     c.beginPath(); c.arc(0,0,r*0.97,0,7); c.lineWidth=r*0.035; c.strokeStyle='#4a5260'; c.stroke(); if(!ok){ croce(c,r); testo(c,'ASSETTO',0,r*0.8,r*0.1,'#ff3b30'); } },
-  tc(c,r){ faccia(c,r); testo(c,'VIRATA',0,-r*0.62,r*0.12,'#ff9d1c'); testo(c,'2 MIN',0,-r*0.46,r*0.09,'#9aa4b2',600);
+  tc(c,r){ faccia(c,r); testo(c,'VIRATA',0,-r*0.62,r*0.12,'#ff9d1c'); testo(c,'2 MIN',0,-r*0.46,r*0.09,'#9aa4b2',600); if(noTraccia()){ croce(c,r); return; }
     c.strokeStyle='#f2f4f7'; c.lineWidth=r*0.035; for(const a of [-20,0,20]) for(const s of [-1,1]){ c.save(); c.rotate(a*D); c.beginPath(); c.moveTo(s*r*0.72,0); c.lineTo(s*r*0.9,0); c.stroke(); c.restore(); if(a===0) break; }
     for(const s of [-1,1]){ c.save(); c.rotate(s*20*D); c.beginPath(); c.moveTo(-s*r*0.72,0); c.lineTo(-s*r*0.9,0); c.stroke(); c.restore(); }
     testo(c,'S',-r*0.6,r*0.3,r*0.13); testo(c,'D',r*0.6,r*0.3,r*0.13);
