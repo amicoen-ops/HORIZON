@@ -2385,13 +2385,13 @@ function rdVert(pts,info){
   const vSet=new Set(vtx), vPt=k=>k===0?pts[0]:(vSet.has(k)?(pts[S[k].leg+1]||pts[0]):{lat:S[k].la,lon:S[k].lo,f:null});
   // punti dove girare: oltre ai punti di rotta, uno ogni 2 km lungo la rotta (in valle, dove c'è spazio per il cerchio)
   for(let k=1,last=0;k<n;k++) if(S[k].x-S[last].x>=2000){ vtx.push(k); last=k; }
-  // il giro più largo che ci sta (10°, 15°, 20°) e il numero minimo di giri, al massimo 4
+  // il giro più largo che ci sta (da 10° a 30°) e il numero minimo di giri, al massimo 4
   function tryOrb(k,stU,H){ const p=vPt(k), hAt=H[k], below=k===0?(dep||0)+500:hAt-marg;
-    for(const bank of [10,15,20]){ const orb=P.orbit(a,hAt,{W,isa:0,bank,soft:false}); if(orb.up<20) continue;   // nei giri si sale al rateo del velivolo
+    for(const bank of [10,15,20,25,30]){ const orb=P.orbit(a,hAt,{W,isa:0,bank,soft:false}); if(orb.up<20) continue;   // nei giri si sale al rateo del velivolo
       if(!rdOrbitRoom(p,orb.R,below).ok) continue;
       for(let t=1;t<=MAXT;t++){ const b=new Float64Array(n); b[k]=t*orb.up; const rr=sim(b,stU,false); if(rr.worst<=50) return {k,t,orb,bank,rr,b,p}; } }
     return null; }
-  const pickOrb=(p,hAt,gain,up,steep,below)=>{ for(const bank of [10,15,20]){ const orb=P.orbit(a,hAt,{W,isa:0,bank,soft:!steep}), per=up?orb.up:orb.down;
+  const pickOrb=(p,hAt,gain,up,steep,below)=>{ for(const bank of [10,15,20,25,30]){ const orb=P.orbit(a,hAt,{W,isa:0,bank,soft:!steep}), per=up?orb.up:orb.down;
       if(per<20) continue; const turns=Math.ceil(gain/per); if(turns>MAXT) continue; if(rdOrbitRoom(p,orb.R,below).ok) return {orb,turns,bank}; } return null; };
   let r=sim(bump,false,false);
   if(r.worst>50){

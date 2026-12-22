@@ -4643,6 +4643,73 @@ PH.terrVoceParla=function(T,d,alt,soglie){
 // si atterra lì, quindi le montagne oltre il campo non contano. Si guarda fino a 1 km dopo il punto (almeno 1 km, al massimo
 // 10 km come prima). Con un punto intermedio resta 10 km. Funzione pura: la prova tools/test_taws_campo.js.
 PH.terrLookMax=function(dDest,ultimo){ return ultimo && dDest!=null && isFinite(dDest) ? Math.min(10000,Math.max(1000,dDest+1000)) : 10000; };
+// ---- la strada davanti, come la vola la rotta (segnalazione dell'autore, 22/12/2026, volo verso Aosta) ----
+// Prima si guardava solo dritto sulla prua, fino a 10 km: in una valle che gira si vedeva la montagna oltre la curva, si chiedevano
+// migliaia di piedi in più e partiva l'inversione, anche se la rotta restava in valle. Se si sta seguendo la rotta (prua entro 45° dal
+// punto attivo o appena sul punto, a meno di 1,5 km dalla linea) il terreno si guarda lungo la rotta; altrimenti dritto, come prima.
+// Il TAWS («TERRENO! CABRA») non usa questa strada: guarda sempre dove sta andando davvero l'aereo.
+// In spirale di salita (spir) la prua gira tutto intorno ma poi si riprende la rotta: il terreno da superare è quello della rotta.
+PH.viaDavanti=function(lmax,spir){
+  const f=NAV.dest, sp=!!(spir&&PH.MAN&&PH.MAN.type==='su'); if(!f || NAV.app || (PH.MAN&&!sp) || f.lat==null) return null;
+  const ac=enu(S.lat,S.lon), trk=S.trk!=null?S.trk:S.hdg, to=distBrg({lat:S.lat,lon:S.lon},f);
+  if(!sp && to.d>800 && Math.abs(angDiff(to.brg,trk))>45) return null;
+  if(NAV.from && NAV.from.lat!=null){ const p=enu(S.lat,S.lon,NAV.from), b=distBrg(NAV.from,f).brg*D2R; if(Math.abs(p.E*Math.cos(b)-p.N*Math.sin(b))>(sp?3000:1500)) return null; }
+  const P=[ac,enu(f.lat,f.lon)], R_=NAV.route; if(R_&&R_.r&&R_.r.wps) for(let i=(R_.idx|0)+1;i<R_.r.wps.length;i++) P.push(enu(+R_.r.wps[i].lat,+R_.r.wps[i].lon));
+  const out={L:[],tot:0,punti:[to.d]}; let d=0;
+  for(let i=0;i<P.length-1&&d<lmax;i++){ const a=P[i], b=P[i+1], l=Math.hypot(b.E-a.E,b.N-a.N); if(i) out.punti.push(d+l); if(l<1) continue; out.L.push({E:a.E,N:a.N,sx:(b.E-a.E)/l,cy:(b.N-a.N)/l,d0:d,l}); d+=l; }
+  if(!out.L.length) return null; out.tot=d; return out; };
+PH.viaPunto=function(v,d){ let q=v.L[0]; for(const x of v.L){ if(x.d0>d) break; q=x; } const t=d-q.d0; return {E:q.E+q.sx*t,N:q.N+q.cy*t,sx:q.sx,cy:q.cy}; };   // oltre l'ultimo punto si prosegue dritto
+// ---- la quota si prende per tempo: la salita comincia quando, salendo piano (60% del rateo, massimo 500 ft/min), serve cominciare ----
+// Funzione pura (prova: tools/test_salita.js). L: [{d (m), req (ft)}] lungo la rotta; alt e tratta in ft; g: ft al metro della salita graduale.
+// Torna null se la quota della tratta basta, se no {need, d}: la quota da raggiungere e a che distanza serve.
+PH.salitaCalc=function(L,alt,tratta,g){
+  let need=-1e9, d=0, forte=-1e9; for(const p of L){ const ora=p.req-g*p.d; if(ora>forte) forte=ora; if(ora>alt-100 && p.req>need){ need=p.req; d=p.d; } }
+  return (forte>tratta-1 && need>tratta+50)?{need,d,forte}:(forte>tratta-200?{need:null,d:0,forte}:null); };
+PH.salitaPresto=function(){
+  try{
+    const now=performance.now(), flying=PH.sim || (PH.flight && S.gpsReal && !PH.demo); let Q=PH.SP;
+    if(!PH.sim && !PH.demo && lost('gps')) return;
+    if(!flying || !NAV.dest || NAV.app || NAV.altTgt==null){ if(Q&&NAV.altTgt===Q.alt) NAV.altTgt=Q.base; PH.SP=null; return; }
+    if(PH.MAN) return; const T=PH.TU; if(T && NAV.altTgt!==T.alt) return;
+    const chi=String(NAV.dest.id)+'/'+(NAV.route?NAV.route.idx:'');
+    if(Q && Q.chi!==chi) PH.SP=Q=null;                           // punto nuovo: la rotta ha già messo la quota della sua tratta
+    if(!T && Q && NAV.altTgt!==Q.alt){ PH.spNo=chi; PH.SP=Q=null; }     // quota scelta a mano: si rispetta fino al prossimo punto
+    if(PH.spNo && PH.spNo!==chi) PH.spNo=null;
+    if(PH.spNo || (PH.spT && now-PH.spT<2000)) return; PH.spT=now;
+    const v=PH.viaDavanti(40000); if(!v) return;
+    const P=window.IA517_PERF, a=PH.ac||{}; if(!P) return; const base=T?T.alt:(Q?Q.base:NAV.altTgt), gs=Math.max(15,(S.gs!=null?S.gs:S.ias||100)/3.6), alt=S.alt||0;
+    const L=[], R_=NAV.route, F=NAV.dest, W=R_&&R_.r?R_.r.wps:null, i0=R_?R_.idx|0:0;
+    // quota delle tratte che seguono (già calcolata dal piano: terreno, zone, vento), da avere al punto dove cominciano
+    if(W) for(let i=i0+1;i<W.length;i++){ const q=v.punti[i-i0-1]; if(q==null) break; if(W[i].altFt!=null&&+W[i].altFt>0) L.push({d:q,req:+W[i].altFt}); }
+    // terreno sotto la rotta, con il margine giallo; negli ultimi 5 km verso l'arrivo il margine cala fino a zero
+    const lmax=Math.min(40000,v.tot), fine=v.tot<40000;
+    for(let d=1000; d<=lmax; d+=300){ const q=PH.viaPunto(v,d); let zz=-1e9; for(const l of [-250,0,250]){ const ll=PH.enuLL(q.E+l*q.cy,q.N-l*q.sx), z=phDemAt(ll.lat,ll.lon,11); if(z===z&&z>zz) zz=z; }
+      if(!(zz>-1e8)) continue; const m=fine?clamp((v.tot-d-500)/4500,0,1):1; if(m>0) L.push({d,req:(zz+(TAWS_YEL+30)*m)/FT2M}); }
+    // rateo: quello che il velivolo avrà alla quota più alta da raggiungere, non quello di adesso (salendo cala)
+    let top=alt; for(const p of L) if(p.req>top) top=p.req; const k0=P.roc(a,alt,{}), kt=P.roc(a,top,{}), roc=Math.max(50,PH.rocNow()*(k0>0?Math.min(1,kt/k0):1));
+    const g=Math.min(500,Math.max(Math.min(roc,150),roc*0.6))/60/gs, r=PH.salitaCalc(L,alt,base,g);
+    if(!r){ if(Q&&!T){ Q.via=Q.via||now; if(now-Q.via>10000){ NAV.altTgt=Q.base; PH.SP=null; PH.act&&PH.act('salita anticipata finita: obiettivo '+Q.base+' ft'); } } return; }
+    if(Q) Q.via=0; if(r.need==null) return;
+    // mai sopra il limite VDS del posto né dentro una zona vietata al tipo di volo che sta sopra la rotta nei prossimi 3 km: si sale fin lì, poi il resto
+    const ceil=+a.ceil||12000, cap=Math.min(ceil,PH.salitaTetto(v));
+    if(r.need>ceil && PH.spCeil!==chi){ PH.spCeil=chi; toast(`TRA ${Math.max(1,Math.round(r.d/1000))} KM SERVONO ${Math.ceil(r.need/100)*100} FT, OLTRE LA TANGENZA (${ceil} FT) · CAMBIA ROTTA`); PH.act&&PH.act(`salita anticipata: servono ${Math.round(r.need)} ft, oltre la tangenza ${ceil} ft`); }
+    const nuovo=Math.floor(Math.min(Math.ceil(r.need/100)*100,cap)/50)*50;
+    if(!(nuovo>base+50)) return;
+    if(T){ T.alt=nuovo; NAV.altTgt=nuovo; PH.act&&PH.act(`salita anticipata: ${base} → ${nuovo} ft, serve tra ${(r.d/1000).toFixed(1)} km`); return; }   // c'è già l'avviso di terreno: si alza la sua quota, senza un altro messaggio
+    if(Q && nuovo<=Q.alt) return;
+    const detto=Q?Q.detto:0; PH.SP=Q={alt:nuovo,base,chi,detto,via:0}; NAV.altTgt=nuovo;
+    if(alt<nuovo-100 && nuovo-detto>=300){ Q.detto=nuovo; toast(`SALI ORA A ${nuovo} FT · SERVONO TRA ${Math.max(1,Math.round(r.d/1000))} KM`); PH.act&&PH.act(`salita anticipata: ${base} → ${nuovo} ft, serve tra ${(r.d/1000).toFixed(1)} km`); }
+  }catch(e){ if(!PH.spErr){ PH.spErr=true; PH.logErr&&PH.logErr('salita anticipata: '+e); } } };
+PH.enuLL=(E,N)=>{ const o=enu(0,0), u=enu(1,1); return {lat:(N-o.N)/(u.N-o.N),lon:(E-o.E)/(u.E-o.E)}; };
+PH.salitaTetto=function(v){ let cap=1e9; const R=window.IA517_RULES; if(!R) return cap;
+  try{ if(R.get()==='vds_basico'){ const t=PH.top5(); if(t===t) cap=t+R.vdsMaxAgl(new Date()); } }catch(e){}
+  const list=PH.aspList(); if(!list.length) return cap; const p0={lat:S.lat,lon:S.lon};
+  for(const a of list){ const bb=a.bb; if(!bb||p0.lat<bb[0]-0.03||p0.lat>bb[1]+0.03||p0.lon<bb[2]-0.045||p0.lon>bb[3]+0.045) continue;
+    let no=false; try{ no=!R.inattiva(a)&&R.verdict(a).status==='bad'; }catch(e){} if(!no) continue;
+    for(const d of [0,1000,2000,3000]){ const q=PH.viaPunto(v,d), ll=PH.enuLL(q.E,q.N); if(!PH.pip(ll,a.pts)) continue;
+      let lo=a.lo.ft; if(a.lo.ref==='AGL'){ if(!a.lo.ft) continue; const z=phDemAt(ll.lat,ll.lon,10); if(z!==z) continue; lo+=z/FT2M; }
+      if(lo-100>(S.alt||0)-150 && lo-100<cap) cap=lo-100; } }
+  return cap; };
 PH.terrUp=function(){
   try{
     const now=performance.now(), flying=PH.sim || (PH.flight && S.gpsReal && !PH.demo);
@@ -4658,9 +4725,11 @@ PH.terrUp=function(){
       const gs=Math.max(15,(S.gs!=null?S.gs:S.ias||100)/3.6), roc=Math.max(0.5,PH.rocNow()*0.00508), now_m=(S.alt||0)*FT2M;
       let zm=-1e9, dm=1000, look=1000, nd=0;
       const ultimo=!NAV.route || !NAV.route.r || NAV.route.idx>=NAV.route.r.wps.length-1;
-      const lmax=PH.terrLookMax(NAV.dest.E!=null?Math.hypot(NAV.dest.E-ac.E,NAV.dest.N-ac.N):null,ultimo);
+      const lmax=PH.terrLookMax(NAV.dest.E!=null?Math.hypot(NAV.dest.E-ac.E,NAV.dest.N-ac.N):null,ultimo), via=PH.viaDavanti(10000,true), d1=PH.MAN?0:1000;   // entro 1 km sempre dritto; oltre, lungo la rotta se la si segue. In spirale tutto lungo la rotta: il cerchio è già controllato da manPlan
       for(let d=100; d<=lmax; d+=d<2000?100:250){ let zz=-1e9;
-        for(const l of [-150,0,150]){ const z=terrain(ac.E+d*sx+l*cy, ac.N+d*cy-l*sx); if(z===z && z>zz) zz=z; }
+        if(via && d>via.tot+1000) break;
+        const q=via&&d>d1?PH.viaPunto(via,d):{E:ac.E+d*sx,N:ac.N+d*cy,sx,cy};
+        for(const l of [-150,0,150]){ const z=terrain(q.E+l*q.cy, q.N-l*q.sx); if(z===z && z>zz) zz=z; }
         if(!(zz>-1e8)) continue;
         const req=zz+TAWS_YEL, urgent=d<=1000 || (req-now_m) > roc*d/gs*0.7;   // 0,7: in crociera si sale meno del rateo massimo dichiarato
         nd++; if(urgent && base*FT2M<req){ look=Math.max(look,d); if(zz>zm){ zm=zz; dm=d; } } }
@@ -4696,7 +4765,7 @@ PH.terrUp=function(){
     }
   }catch(e){}
 };
-{ const gd=guidance; guidance=function(){ if(PH&&PH.terrUp) PH.terrUp(); return gd(); }; }
+{ const gd=guidance; guidance=function(){ if(PH&&PH.terrUp){ PH.salitaPresto(); PH.terrUp(); } return gd(); }; }
 
 // ---------------- manovre: spirale in salita / in discesa, inversione, poi si riprende la rotta ----------------
 // Rateo di salita adesso: dal modello del velivolo (quota, peso con il carburante stimato a bordo).
@@ -4712,16 +4781,19 @@ PH.manPlan=function(needFt){
   const P=window.IA517_PERF, a=PH.ac||{}; if(!P) return;
   const pl=lsGet('ia517_plan',{})||{}, wb=pl.wb||{}; let fuelL=null; try{ fuelL=PH.fuelNow().L; }catch(e){}
   const kmh=Math.max(50,S.ias||S.gs||0)||null, W=P.weight(a,{pil:wb.pil,pax:wb.pax,bag:wb.bag,fuelL}), trk=S.trk!=null?S.trk:S.hdg, here={lat:S.lat,lon:S.lon}, MAXT=P.MAXTURNS||4;
-  // spirale: la più larga che ci sta (10°, poi 15°, poi 20°), al massimo 4 giri; se non basta si torna indietro dove il terreno è basso e si sale piano
+  // spirale: la più larga che ci sta, da 10° a 30° d'inclinazione, al massimo 4 giri. Se 4 giri non bastano si gira lo stesso, quanti ne servono
+  // (richiesta dell'autore, 22/12/2026: meglio salire in spirale stretta che tornare indietro sulla rotta). L'inversione resta solo
+  // se nessun cerchio, nemmeno a 30°, resta 150 m sopra il terreno, o se il velivolo in virata non sale
   let best=null;
-  for(const bank of [10,15,20]){ const orb=P.orbit(a,S.alt||0,{W,kmh,bank}), turns=Math.max(1,Math.ceil((needFt-(S.alt||0))/Math.max(30,orb.up)));
-    if(turns>MAXT) continue;
+  for(const giri of [MAXT,30]){ for(const bank of [10,15,20,25,30]){ const orb=P.orbit(a,S.alt||0,{W,kmh,bank}), turns=Math.max(1,Math.ceil((needFt-(S.alt||0))/Math.max(30,orb.up)));
+    if(turns>giri || orb.up<30) continue;
     for(const dir of [-1,1]){ const c=PH.geoOff(here,trk+dir*90,orb.R), top=PH.ringTop(c,orb.R);
       if(top>-1e8 && top<(S.alt||0)*FT2M-CREST_M && (!best||top<best.top)) best={dir,c,top,orb,turns,bank}; }
     if(best) break; }
+    if(best) break; }
   if(best){ const turns=best.turns, orb=best.orb;
     PH.MAN={type:'su',dir:best.dir,c:best.c,R:orb.R,bank:best.bank,need:needFt,turns,acc:0,lastTrk:trk,t0:performance.now()};
-    PH.say(`spirale larga in salita a ${best.dir<0?'sinistra':'destra'}, ${turns===1?'un giro':turns+' giri'}, fino a ${needFt} piedi`,true); }
+    PH.say(`spirale ${best.bank>=25?'stretta':'larga'} in salita a ${best.dir<0?'sinistra':'destra'}, ${turns===1?'un giro':turns+' giri'}, fino a ${needFt} piedi`,true); }
   else { // niente spazio per girare o servirebbero più di 4 giri: inversione dalla parte del terreno più basso, si sale piano tornando indietro; poi si riprende
     const V=Math.max(15,(S.ias||S.gs||100)/3.6), Rt=V*V/(9.80665*Math.tan(30*D2R));        // inversione stretta: 30°
     const zl=PH.ringTop(PH.geoOff(here,trk-90,Rt),Rt), zr=PH.ringTop(PH.geoOff(here,trk+90,Rt),Rt), dir=(zl<=zr)?-1:1;
@@ -4754,7 +4826,9 @@ PH.manStep=function(){
   if(!NAV.dest || (!PH.sim && !PH.flight)){ PH.MAN=null; return null; }
   const alt=S.alt||0, trk=S.trk!=null?S.trk:S.hdg;
   const done=M.type==='giu'?alt<=M.need+80:alt>=M.need-30;
-  if(done && (M.type!=='inv' || M.phase!=='vira')){ PH.MAN=null; PH.say(M.type==='giu'?'quota del circuito: prosegui per il campo':'quota sicura: riprendi la rotta',true);
+  // la spirale si lascia quando la prua guarda verso il prossimo punto (entro 60°), così non si esce in senso contrario alla rotta
+  const versoRotta=M.type!=='su' || Math.abs(angDiff(distBrg({lat:S.lat,lon:S.lon},NAV.dest).brg,trk))<60;
+  if(done && versoRotta && (M.type!=='inv' || M.phase!=='vira')){ PH.MAN=null; PH.say(M.type==='giu'?'quota del circuito: prosegui per il campo':'quota sicura: riprendi la rotta',true);
     toast(M.type==='giu'?'QUOTA DEL CIRCUITO · PROSEGUI':'QUOTA SICURA · RIPRENDI LA ROTTA'); PH.act&&PH.act('manovra finita a '+Math.round(alt)+' ft'); return null; }
   if(M.type==='inv'){
     const rem=angDiff(M.tgt,trk);
@@ -4790,7 +4864,7 @@ PH.terrFloor=function(){
   const A=NAV.app, fin=!!(A && A.idx>=3), M=fin?TAWS_RED:CREST_M, roc=PH.simRoc(), alt=(S.alt||0)*FT2M;
   const V=Math.max(15,(S.gs!=null?S.gs:S.ias||100)/3.6), tas=tasOf(Math.max(S.ias||0,40),S.alt||0), w=G*Math.tan((S.roll||0)*D2R)/Math.max(15,tas);
   const ac=enu(S.lat,S.lon); let x=ac.E, y=ac.N, tr=(S.trk!=null?S.trk:S.hdg)*D2R, turned=0, top=-1e9, cant=false, unk=0;
-  const fE=A?A.f.E:null, fN=A?A.f.N:null;
+  const fE=A?A.f.E:null, fN=A?A.f.N:null, via=A?null:PH.viaDavanti(6000);
   if(A){
     // nel circuito si guarda il percorso del circuito (ingresso, sottovento, base, finale), non la linea dritta oltre il campo:
     // altrimenti in sottovento le colline al di là del campo tenevano l'aereo alto e si mancava la finale
@@ -4806,8 +4880,8 @@ PH.terrFloor=function(){
   for(let t=0;t<=90;t+=2){
     if(t){ x+=V*Math.sin(tr)*2; y+=V*Math.cos(tr)*2; if(turned<2*Math.PI){ tr+=w*2; turned+=Math.abs(w*2); } }
     if(fin && Math.hypot(x-fE,y-fN)<2500) continue;
-    const cx=Math.cos(tr), sx=Math.sin(tr);
-    for(const l of [-200,0,200]){ const z=terrain(x+l*cx,y-l*sx); if(z!==z){ unk++; continue; }
+    const vp=via&&V*t>800?PH.viaPunto(via,V*t):null, cx=vp?vp.cy:Math.cos(tr), sx=vp?vp.sx:Math.sin(tr), px=vp?vp.E:x, py=vp?vp.N:y;   // seguendo la rotta si guarda lungo la rotta
+    for(const l of [-200,0,200]){ const z=terrain(px+l*cx,py-l*sx); if(z!==z){ unk++; continue; }
       if(z+M>top) top=z+M;
       if(t>=4 && alt+roc*t*0.9 < z+TAWS_RED) cant=true; } }
   const r={t:simClock, floorFt:top>-1e8?top/FT2M:null, cant, unk};
@@ -4864,6 +4938,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.225","Salita per tempo e niente ritorno indietro (segnalazione dell'autore, volo verso Aosta). Seguendo una rotta, il terreno davanti ora si guarda lungo la rotta: prima si guardava solo dritto sulla prua, e in una valle che gira l'app vedeva la montagna oltre la curva, chiedeva migliaia di piedi in più e faceva tornare indietro. La salita comincia per tempo: quando, salendo piano, serve cominciare per essere alla quota giusta al punto dopo o prima di una cresta, compare «SALI ORA A … FT · SERVONO TRA … KM» (fino a 40 km prima). La salita anticipata non supera il limite VDS e non entra nelle zone vietate al tuo tipo di volo. Se serve comunque girare, la spirale può essere più stretta (fino a 30°) e con più giri, e si lascia con la prua verso il punto; l'inversione resta solo se non c'è spazio per nessun cerchio. Se più avanti serve una quota oltre la tangenza del tuo velivolo, lo dice subito. «TERRENO! CABRA» non è cambiato: guarda sempre dove sta andando l'aereo."],
   ["1.0.224","Controllo generale. L'orizzonte non si blocca più mentre il Piano calcola la rotta di un DIRECT TO: su un telefono lento poteva restare fermo un paio di secondi. Se scegli un altro DIRECT TO mentre il primo è in calcolo, vale l'ultimo. Strumenti classici, striscia del profilo e profilo verticale: con il GPS perso compare la croce rossa o la scritta GPS PERSO, prima restava l'ultimo valore. Rotta sul dito: un calcolo ancora in corso non cancella più il punto appena aggiunto; togliendo l'ultimo punto la rotta si annulla, invece di riportarti a uno già passato; «Sposta» non sposta più un altro punto se intanto la rotta avanza. Il profilo verticale passa anche dal primo punto della rotta, se ci stai ancora andando."],
   ["1.0.223","Avvisi di terreno più puliti (segnalazione di un pilota in prova). Scendendo per atterrare in un campo qualunque, anche senza destinazione impostata, «TERRENO! CABRA» e «ATTENZIONE TERRENO» non scattano più per la pista e la piana attorno al campo (entro 3 km e non più di 150 ft sopra il campo): colline e montagne vicine, più alte, avvisano come prima. Andando verso l'ultimo punto della rotta, l'avviso «TERRENO A … KM · SALI A …» non guarda più le montagne che stanno oltre il campo dove atterri. Barometro: se per 10 s la sua quota si allontana di oltre 150 m da quella del GPS l'app si riaggancia al GPS, e alla terza volta in 10 minuti lo scarta fino al riavvio (succede su un aereo di linea, dove il telefono misura la pressione della cabina: la quota restava sopra i 1500 m anche sulla pista e l'atterraggio non veniva visto)."],
   ["1.0.222","Strumenti classici anche nel solo orizzonte: se la funzione è accesa (Impostazioni › Funzioni a scelta), il tasto rotondo compare sotto SOS e LIVELLA."],
