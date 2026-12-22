@@ -21,6 +21,7 @@ function strDraw(){
   if(!cv) return; const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(W<60||H<30) return;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
   const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  if(typeof lost==='function'&&lost('gps')){ c.font='700 14px system-ui,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle='#ff5a50'; c.fillText('GPS PERSO · profilo non aggiornato',W/2,H/2); return; }   // mai un terreno disegnato da una posizione ferma
   const P=PH.profPath(), tot=Math.max(500,P.total), N=Math.min(120,Math.max(40,Math.round(W/4))), Z=[]; let seg=0, zMax=-1e9, zMin=1e9, ok=0;
   for(let i=0;i<=N;i++){ const dd=tot*i/N; while(seg<P.pts.length-2 && P.pts[seg+1].d<dd) seg++;
     const a=P.pts[seg], b=P.pts[Math.min(seg+1,P.pts.length-1)], f=b.d>a.d?(dd-a.d)/(b.d-a.d):0, z=phDemAt(a.lat+(b.lat-a.lat)*f,a.lon+(b.lon-a.lon)*f,11), ft=z===z?z/FT2M:NaN;

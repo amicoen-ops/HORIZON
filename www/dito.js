@@ -33,7 +33,9 @@ function alPunto(x,y){ const T=PH.mapT; if(!T) return null; const dx=(x-T.ax)/T.
 function suSchermo(p){ const T=PH.mapT, q=enu(p.lat,p.lon), dE=q.E-T.E, dN=q.N-T.N; return {x:T.ax+(dE*T.ct-dN*T.stt)*T.sc, y:T.ay-(dE*T.stt+dN*T.ct)*T.sc}; }
 function dSeg(p,a,b){ const vx=b.x-a.x, vy=b.y-a.y, L=vx*vx+vy*vy||1, t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/L)); return Math.hypot(p.x-a.x-t*vx,p.y-a.y-t*vy); }
 const wpDi=f=>f.kind==='wp'?{id:f.id,name:f.name,lat:f.lat,lon:f.lon}:{id:f.id,name:f.name||f.short,lat:f.lat,lon:f.lon,field:true};
-function nuovaRotta(wps,idx){ const old=NAV.route&&NAV.route.r; const r=Object.assign({},old||{},{id:(old&&String(old.id).startsWith('DITO-'))?old.id:'DITO-'+Date.now(),name:(old&&old.name)||'Rotta sul dito',wps});
+// un DIRECT TO ancora in calcolo non deve sostituire la rotta che il pilota ha appena cambiato col dito
+const fermaCalcolo=()=>{ PH.dctN=(PH.dctN||0)+1; };
+function nuovaRotta(wps,idx){ fermaCalcolo(); const old=NAV.route&&NAV.route.r; const r=Object.assign({},old||{},{id:(old&&String(old.id).startsWith('DITO-'))?old.id:'DITO-'+Date.now(),name:(old&&old.name)||'Rotta sul dito',dct:undefined,wps});
   if(!wps.length){ NAV.route=null; NAV.dest=null; NAV.app=null; saveNav(); toast('ROTTA ANNULLATA'); return; }
   NAV.route={r,idx:Math.max(0,Math.min(idx,wps.length-1))}; }
 let nPunto=0;
@@ -48,8 +50,10 @@ PH.ditoLong=function(cv,g){
   const R_=NAV.route, W_=R_?R_.r.wps:null; let sel=-1;
   if(W_){ let b2=30*k2; W_.forEach((p,i)=>{ if(i<R_.idx) return; const s=suSchermo(p), d=Math.hypot(s.x-x,s.y-y); if(d<b2){ b2=d; sel=i; } }); }
   const ll=campo?{lat:campo.lat,lon:campo.lon}:alPunto(x,y); if(!ll) return false;
-  if(PH.ditoMove!=null && W_ && W_[PH.ditoMove]){ const i=PH.ditoMove; PH.ditoMove=null; const w=W_.slice();
-    w[i]=campo?wpDi(campo):Object.assign({},w[i],{lat:ll.lat,lon:ll.lon,field:false}); nuovaRotta(w,R_.idx); if(i===R_.idx) routeGo(i,true); else saveNav(); toast('PUNTO SPOSTATO'); return true; }
+  // il punto da spostare si ricorda per sé, non per numero: se intanto la rotta cambia o lo si passa, non se ne sposta un altro
+  const iM=PH.ditoMove&&W_?W_.indexOf(PH.ditoMove):-1;
+  if(iM>=0 && iM>=R_.idx){ const i=iM; PH.ditoMove=null; const w=W_.slice(), v=w[i];
+    w[i]=campo?wpDi(campo):Object.assign({},v,v.field?{id:nomePunto(),name:'Punto '+nPunto}:null,{lat:ll.lat,lon:ll.lon,field:false}); nuovaRotta(w,R_.idx); if(i===R_.idx) routeGo(i,true); else saveNav(); toast('PUNTO SPOSTATO'); return true; }
   PH.ditoMove=null;
   const d=distBrg({lat:S.lat,lon:S.lon},ll), dove=`${(d.d/1000).toFixed(d.d<20000?1:0)} km · ${String(Math.round(wrap360(d.brg))).padStart(3,'0')}°`;
   const c=document.createElement('div'); c.id='hzDito'; c.className='ph-fcard'; c.setAttribute('role','dialog');
@@ -65,17 +69,18 @@ PH.ditoLong=function(cv,g){
     if(a==='pfd'){ togglePage(); toast('ORIZZONTE'); }
     else if(a==='dct'){ if(campo&&PH.dctSmart){ NAV.route=null; PH.dctSmart(campo); } else directTo(wpField(wNuovo())); }
     else if(a==='passa'){ const w=wNuovo();
-      if(!R_){ NAV.route={r:{id:'DITO-'+Date.now(),name:'Rotta sul dito',wps:[w,wpDi(NAV.dest)]},idx:0}; routeGo(0,true); }
+      if(!R_){ fermaCalcolo(); NAV.route={r:{id:'DITO-'+Date.now(),name:'Rotta sul dito',wps:[w,wpDi(NAV.dest)]},idx:0}; routeGo(0,true); }
       else { let pos=R_.idx, best=dSeg(P,suSchermo(S),suSchermo(W_[R_.idx]));
         for(let i=R_.idx;i<W_.length-1;i++){ const dd=dSeg(P,suSchermo(W_[i]),suSchermo(W_[i+1])); if(dd<best){ best=dd; pos=i+1; } }
         const ws=W_.slice(); ws.splice(pos,0,w); nuovaRotta(ws,R_.idx); if(pos===R_.idx) routeGo(pos,true); else saveNav(); }
       toast('ROTTA: PASSA DA '+String(w.name||w.id).toUpperCase()); }
     else if(a==='fondo'){ const w=wNuovo();
-      if(!R_){ NAV.route={r:{id:'DITO-'+Date.now(),name:'Rotta sul dito',wps:[wpDi(NAV.dest),w]},idx:0}; saveNav(); }
+      if(!R_){ fermaCalcolo(); NAV.route={r:{id:'DITO-'+Date.now(),name:'Rotta sul dito',wps:[wpDi(NAV.dest),w]},idx:0}; saveNav(); }
       else { nuovaRotta(W_.concat([w]),R_.idx); saveNav(); }
       toast('ROTTA: IN FONDO '+String(w.name||w.id).toUpperCase()); }
-    else if(a==='via'){ const ws=W_.slice(); ws.splice(sel,1); const era=sel===R_.idx; nuovaRotta(ws,R_.idx); if(ws.length){ if(era||NAV.route.idx!==R_.idx) routeGo(NAV.route.idx,true); else saveNav(); toast('PUNTO TOLTO DALLA ROTTA'); } }
-    else if(a==='sposta'){ PH.ditoMove=sel; toastShow('TIENI PREMUTO SUL NUOVO POSTO'); }
+    else if(a==='via'){ const ws=W_.slice(); ws.splice(sel,1); const era=sel===R_.idx; if(ws.length<=R_.idx) ws.length=0;   // era l'ultimo punto davanti: non si torna a uno già passato
+      nuovaRotta(ws,R_.idx); if(ws.length){ if(era||NAV.route.idx!==R_.idx) routeGo(NAV.route.idx,true); else saveNav(); toast('PUNTO TOLTO DALLA ROTTA'); } }
+    else if(a==='sposta'){ PH.ditoMove=W_[sel]; toastShow('TIENI PREMUTO SUL NUOVO POSTO'); }
   };
   ['pointerdown','pointerup'].forEach(n=>c.addEventListener(n,e=>e.stopPropagation()));
   el('unit').appendChild(c); return true;
