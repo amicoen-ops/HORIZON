@@ -20,7 +20,7 @@ PH.vrpDraw=function(toS){
   if(!PH.lyr||PH.lyr.vrp===false||ZOOMS[zi]>60) return;
   const L=PH.vrpList(); if(!L.length) return;
   ctx.save(); ctx.font=font(R*0.034,'700'); ctx.textAlign='left'; ctx.textBaseline='middle';
-  for(const v of L){ let e=enuC.get(v); if(!e){ e=enu(v.lat,v.lon); enuC.set(v,e); }
+  for(const v of L){ let e=enuC.get(v); if(!e||e.o!==ORIGIN.v){ e=enu(v.lat,v.lon); e.o=ORIGIN.v; enuC.set(v,e); }
     const p=toS(e.E,e.N); if(p.x<-20||p.x>W+20||p.y<-20||p.y>H+20) continue;
     const s=R*0.022; ctx.beginPath(); ctx.moveTo(p.x,p.y-s); ctx.lineTo(p.x+s*0.9,p.y+s*0.65); ctx.lineTo(p.x-s*0.9,p.y+s*0.65); ctx.closePath();
     ctx.lineWidth=2*k; ctx.strokeStyle='#33e1ff'; if(v.comp){ ctx.fillStyle='#33e1ff'; ctx.fill(); } ctx.stroke();
