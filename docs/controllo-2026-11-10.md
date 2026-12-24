@@ -87,7 +87,7 @@ Tre pagine (VOLO, ARRIVO, PILOTA), avvisi su più righe, dati in più dallo stru
 ## 2. Da decidere (sicurezza: non ho toccato soglie né scelte tue)
 
 1. ~~TAWS e spazi aerei tacciono finché il diario non vede il decollo.~~ **Fatto** (vedi sezione 1). Resta com'era la quota obiettivo sul terreno («SALI A») e la discesa guidata, che seguono ancora il diario.
-2. **Origine fissa del piano E/N (Carolina).** Lontano dal 45°N assi pista e circuiti sono storti: a Comiso, sull'asse vero a 1500 m, lo strumento calcola 88 m di scarto. Mediana sulle piste: Sicilia 64 m, Sud e Sardegna 44 m, Nord Italia 3 m. Proposta: portare l'origine sulla posizione al primo fix e quando ci si sposta di oltre 100 km. È un lavoro a parte, da provare bene.
+2. **Fatto nella 1.0.227** (l'origine segue l'aereo ogni 0,2° di latitudine, non 100 km: errore sotto lo 0,4%). **Origine fissa del piano E/N (Carolina).** Lontano dal 45°N assi pista e circuiti sono storti: a Comiso, sull'asse vero a 1500 m, lo strumento calcola 88 m di scarto. Mediana sulle piste: Sicilia 64 m, Sud e Sardegna 44 m, Nord Italia 3 m. Proposta: portare l'origine sulla posizione al primo fix e quando ci si sposta di oltre 100 km. È un lavoro a parte, da provare bene.
 3. ~~TAWS senza rilievo davanti.~~ **Fatto** (vedi sezione 1).
 4. **Fatto nella 1.0.226.** **Tocco sull'avviso rosso:** toglie anche voce e vibrazione per 60 s, anche per «TERRENO! CABRA».
 5. **«TRAMONTO TRA 10 MINUTI»** è rosso al centro e torna ogni secondo per 5 minuti. Proposta: bandierina gialla.

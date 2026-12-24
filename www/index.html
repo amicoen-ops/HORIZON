@@ -469,8 +469,14 @@ const rho=hm=>1.225*Math.pow(Math.max(0.3,1-2.2558e-5*hm),4.2559);
 const tasOf=(iasKmh,altFt)=>iasKmh/3.6*Math.sqrt(1.225/rho(altFt*FT2M));   // m/s
 
 // ---------------- geografia ----------------
-const ORIGIN={lat:45.25315,lon:7.89898};                 // Carolina
-function enu(lat,lon,ref){ ref=ref||ORIGIN; return {E:(lon-ref.lon)*111320*Math.cos(ref.lat*D2R), N:(lat-ref.lat)*110540}; }
+// Piano E/N in metri attorno a ORIGIN. La scala est-ovest è quella della latitudine dell'origine: con l'origine ferma a Carolina
+// (fino alla 1.0.226) a Roma le distanze est-ovest erano corte del 6%, a Cagliari del 9%, a Comiso del 12%, e gli assi delle
+// piste storti fino a 3,6°. Dalla 1.0.227 l'origine segue l'aereo (origineSegue, chiamata a inizio fotogramma).
+// ORIGIN.m = metri per grado di longitudine; ORIGIN.v cambia a ogni spostamento.
+// REGOLA: chi tiene in memoria coordinate E/N oltre il fotogramma le deve portare nel piano nuovo (ORI_CB) o legare a ORIGIN.v.
+const ORIGIN0={lat:45.25315,lon:7.89898}, M_GLON=la=>111320*Math.cos(la*D2R);     // Carolina: partenza, e terreno sintetico del volo dimostrativo
+const ORIGIN={lat:ORIGIN0.lat,lon:ORIGIN0.lon,m:M_GLON(ORIGIN0.lat),v:0};
+function enu(lat,lon,ref){ ref=ref||ORIGIN; return {E:(lon-ref.lon)*(ref===ORIGIN?ORIGIN.m:M_GLON(ref.lat)), N:(lat-ref.lat)*110540}; }
 function distBrg(a,b){ const p=enu(b.lat,b.lon,a); return {d:Math.hypot(p.E,p.N), brg:wrap360(Math.atan2(p.E,p.N)*R2D)}; }
 const P=(lat,lon)=>enu(lat,lon);
 // terreno sintetico modellato a grandi linee sulla zona: pianura, Serra d'Ivrea, Alpi a nord-ovest con la Valle d'Aosta, collina di Torino, Monferrato
@@ -2005,10 +2011,11 @@ function lsSet(key,v){ try{ localStorage.setItem(phKey(key),JSON.stringify(v)); 
 // terreno: DEM vero se c'è; quello sintetico solo nel volo dimostrativo
 function terrainRaw(E,N){
   if(!PH) return terrainSynth(E,N);
-  const lat=ORIGIN.lat+N/110540, lon=ORIGIN.lon+E/(111320*Math.cos(ORIGIN.lat*D2R));
+  const lat=ORIGIN.lat+N/110540, lon=ORIGIN.lon+E/ORIGIN.m;
   const z=phDemAt(lat,lon,PH.demZ);
   if(z===z) return z;
-  return (PH.demo && !PH.sim && !PH.dem.size)?terrainSynth(E,N):NaN;   // colline finte solo nel volo dimostrativo senza rilievo (offline): mai mescolate al rilievo vero
+  if(!(PH.demo && !PH.sim && !PH.dem.size)) return NaN;
+  const q=enu(lat,lon,ORIGIN0); return terrainSynth(q.E,q.N);   // colline finte solo nel volo dimostrativo senza rilievo (offline): mai mescolate al rilievo vero
 }
 // il terreno scaricato ha anche il fondo del mare (quote negative): per quote, TAWS e rotte vale il livello del mare (0 m).
 // Con raw=true restituisce il valore vero, che serve a riconoscere il mare (sotto −5 m)
@@ -2111,6 +2118,33 @@ function terrain(E,N,Lf){
     if(tgt!==tgt || z!==z) continue;
     const w=Math.exp(-(dx*dx+dy*dy)/(f.flat*f.flat)); z+=(tgt-z)*w; }
   return z;
+}
+// ---- l'origine del piano E/N segue l'aereo ----
+// Conta solo la latitudine (la scala è il suo coseno): si sposta oltre 0,2° (22 km), cioè con meno dello 0,4% di errore e 0,12° di
+// direzione. Passare da un piano all'altro è una trasformazione lineare esatta (E'=E·a+b, N'=N+c): tutto quello che è in memoria si
+// porta nel piano nuovo e a schermo non si muove niente. In base, in finale e in corsa a terra si aspetta: il circuito resta com'è.
+const ORI_GRADI=0.2, ORI_CB=[];
+function origineSegue(){
+  const la=S.lat, lo=S.lon; if(!isFinite(la+lo) || Math.abs(la)>75) return false;
+  const d=Math.abs(la-ORIGIN.lat); if(d<ORI_GRADI) return false;
+  if(d<3*ORI_GRADI && (NAV.roll || (NAV.app && NAV.app.idx>=2))) return false;
+  origineVai(la,lo); return true;
+}
+function origineVai(la,lo){
+  const m=M_GLON(la), a=m/ORIGIN.m, b=(ORIGIN.lon-lo)*m, c=(ORIGIN.lat-la)*110540, salto=Math.hypot((lo-ORIGIN.lon)*m,c)>60000 || Math.abs(a-1)>0.02;
+  Object.assign(ORIGIN,{lat:la,lon:lo,m,v:ORIGIN.v+1});
+  const T={a,b,c,salto,p:o=>{ if(o){ o.E=o.E*a+b; o.N+=c; } }, c0:o=>{ if(o){ o.cE=o.cE*a+b; o.cN+=c; } }}, prova=fn=>{ try{ fn(); }catch(e){ PH&&PH.logErr&&PH.logErr('origine del piano: '+String(e&&e.message||e)); } };
+  // campi e assi delle piste: rifatti da latitudine e longitudine, negli stessi oggetti (la pista in uso resta quella)
+  prova(()=>{ for(const f of new Set([...BASE_FIELDS,...FIELDS,NAV.dest,NAV.app&&NAV.app.f,NAV.roll&&NAV.roll.f])){ if(!f || !isFinite(f.lat+f.lon)) continue;
+      Object.assign(f,enu(f.lat,f.lon)); if(f.ends&&f.ends.length){ const n=runwayEnds(f); f.ends.forEach((e,i)=>{ if(n[i]) e.C=n[i].C; }); } } });
+  prova(()=>{ if(NAV.app && salto) NAV.app=null;                 // circuito di un altro posto (fine del volo dimostrativo, nuova simulazione): si rifà
+    if(NAV.app){ const A=NAV.app, pt=new Set([A.T,A.ABT]); for(const l of A.legs){ pt.add(l.a); pt.add(l.b); } pt.forEach(T.p);
+      for(const l of A.legs){ l.len=Math.hypot(l.b.E-l.a.E,l.b.N-l.a.N); l.dtk=wrap360(Math.atan2(l.b.E-l.a.E,l.b.N-l.a.N)*R2D); } } });
+  prova(()=>{ const pt=new Set(OBST_SYN); for(const q of CABLES){ pt.add(q.a); pt.add(q.b); } pt.forEach(T.p); });
+  // rilievo della mappa e dell'orizzonte: stesso centro geografico; se il salto è grande si rifanno
+  prova(()=>{ new Set([MR,MR.job,MR.hzG,MR.hjob&&MR.hjob.G]).forEach(T.c0); if(TG.front){ T.c0(TG.front); T.c0(TG.back); const q={E:TG.acE,N:TG.acN}; T.p(q); TG.acE=q.E; TG.acN=q.N; }
+    if(salto){ MR.job=null; MR.zi=-1; MR.zn=0; if(TG.front){ TG.front.ok=false; TG.back.busy=false; TG.back.pre=false; } } });
+  if(PH){ prova(()=>{ if(PH.pan) PH.pan.E*=a; if(PH.mapT) T.p(PH.mapT); }); for(const fn of ORI_CB) prova(()=>fn(T)); prova(()=>PH_nearFields()); }
 }
 PH_nearFields=function(){ if(!PH) return; const ac=enu(S.lat,S.lon), r=Math.min(45000,Math.max(30000,ZOOMS[zi]*1500)), r2=r*r;
   PH.nearF=FIELDS.filter(f=>{ const dx=f.E-ac.E, dy=f.N-ac.N; return dx*dx+dy*dy<r2; }); };
@@ -3140,7 +3174,7 @@ PH.trkPrune=function(book){ book.slice(PH.TRK_KEEP).forEach(f=>{ if(f.trk){ PH.t
 PH.trackShow=null;
 PH.drawTrack=function(toS){ const T=PH.trackShow; if(!T||!T.pts||T.pts.length<2) return;
   // i punti si portano in metri una volta sola (prima: ogni punto due volte a fotogramma) e il percorso si traccia una volta per i due colori
-  let en=T.en; if(!en || T.enP!==T.pts || en.length!==T.pts.length*2){ en=T.en=new Float64Array(T.pts.length*2); T.enP=T.pts;
+  let en=T.en; if(!en || T.enP!==T.pts || T.enO!==ORIGIN.v || en.length!==T.pts.length*2){ en=T.en=new Float64Array(T.pts.length*2); T.enP=T.pts; T.enO=ORIGIN.v;
     for(let i=0;i<T.pts.length;i++){ const q=enu(T.pts[i][0],T.pts[i][1]); en[i*2]=q.E; en[i*2+1]=q.N; } }
   ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath();
   for(let i=0;i<en.length;i+=2){ const s2=toS(en[i],en[i+1]); if(i) ctx.lineTo(s2.x,s2.y); else ctx.moveTo(s2.x,s2.y); }
@@ -3446,6 +3480,18 @@ PH.dctSmart=function(f,quiet){
     }
   }).catch(e=>{ PH.act&&PH.act('direct to: calcolo rotta non riuscito '+String(e&&e.message||e).slice(0,60)); });
 };
+// GPS perso in volo: finora c'erano solo le croci rosse, e con lo sguardo fuori non ci si accorgeva che terreno e spazi aerei non
+// avvisano più. Dopo PH.GPS_VOCE ms di croci rosse (non a ogni singhiozzo) lo dice la voce, una volta; al ritorno lo dice di nuovo.
+// Vale anche per la posizione imprecisa (oltre PH.ACC_MAX): per lo strumento è la stessa cosa.
+PH.GPS_VOCE=3000; PH.gpsG={volo:false,da:0,detto:false,ok:0};
+PH.checkGps=function(){ const G=PH.gpsG, now=Date.now();
+  if(PH.sim || PH.demo || !S.gpsReal){ G.volo=false; G.da=0; G.detto=false; G.ok=0; return; }
+  if(!lost('gps')){ G.da=0; G.volo=S.gs>25 && PH.inVolo();
+    if(G.detto){ G.ok=G.ok||now; if(now-G.ok>=2000){ G.detto=false; G.ok=0; toastShow('GPS DI NUOVO VALIDO'); PH.say('GPS di nuovo valido'); PH.act&&PH.act('GPS di nuovo valido'); } }
+    return; }
+  G.ok=0; if(!G.volo || G.detto) return;
+  G.da=G.da||now; if(now-G.da<PH.GPS_VOCE) return;
+  G.detto=true; PH.alert('gpsperso','W',(PH.accBad?'GPS IMPRECISO':'GPS PERSO')+' · NESSUN AVVISO DI TERRENO E SPAZI AEREI',10000); PH.act&&PH.act('GPS perso in volo: detto a voce'); };
 PH.aspList=function(){ try{ const w=el('phAppFrame').contentWindow; if(w && w.IA517_asp) return w.IA517_asp(); }catch(e){} return []; };
 // avvisi degli spazi aerei regolabili (Impostazioni › Avvisi): anticipo, margine di quota, categorie.
 // Vietati e regolamentati (P, R) e parchi avvisano sempre: non si possono spegnere.
@@ -3453,7 +3499,7 @@ PH.aspCfg=Object.assign({ant:60,buf:100,off:[]},lsGet('ia517p_aspcfg',{}));
 PH.aspGruppo=function(c){ c=String(c||'').toUpperCase(); if(/^(P|R|OFR)$/.test(c)) return 'vietati'; if(/^(CTR|A|B|C|D)$/.test(c)) return 'controllati';
   if(/^(E|RMZ|TMZ)$/.test(c)) return 'e'; if(/^(Q|DANGER)$/.test(c)) return 'pericolosi'; return 'altri'; };
 PH.checkAirspace=function(){
-  if(!(PH.sim || (PH.inVolo() && S.gpsReal && !PH.demo))) return;
+  if(!(PH.sim || (PH.inVolo() && S.gpsReal && !PH.demo && !lost('gps')))) return;   // GPS perso: mai uno spazio aereo calcolato dall'ultima posizione (la voce lo ha detto: PH.checkGps)
   const list=PH.aspList();
   if(!list.length) return;
   const CF=PH.aspCfg, buf=+CF.buf||100, ant=+CF.ant||60, offG=new Set(CF.off||[]);
@@ -3598,7 +3644,7 @@ function phoneBase(ac,sc,ax,ay,t){
   z=clamp(z,Math.max(4,bd.min||4),bd.max||17);
   const n=2**z;
   const lat2y=la=>{ const r=la*D2R; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n; };
-  const cos0=Math.cos(ORIGIN.lat*D2R);                    // i metri E/N della vista sono quelli di enu()
+  const cos0=ORIGIN.m/111320;                              // i metri E/N della vista sono quelli di enu()
   const pn=PH.pan, cLat=S.lat+(pn?pn.N/110540:0), cLon=S.lon+(pn?pn.E/(111320*cos0):0);   // centro della vista (mappa spostata col dito)
   // tessere che servono: gli angoli del riquadro visibile (ruotato con la traccia) portati in latitudine e longitudine
   const ct0=Math.cos(t), st0=Math.sin(t); let la0=90,la1=-90,lo0=180,lo1=-180;
@@ -3845,7 +3891,7 @@ PH.info=function(g){
   const st=el('phStat'); if(st){
     const gpsOk=S.gpsReal&&!lost('gps'), attOk=!lost('att');
     const sh=PH.sim?`<i class="w">SIMULAZIONE</i> ${String(PH.sim.name).replace(/</g,'')} · ×${PH.sim.warp} · tocca per fermare`:PH.demo?'<i class="w">DEMO</i> volo dimostrativo':
-      `${(()=>{ const g=PH.gpsQ?PH.gpsQ():{c:gpsOk?'o':'b',n:null}; return `<i class="${g.c}">${PH.src==='glo'?'GLO 2':'GPS'}${g.n!=null?' '+g.n:''}</i>`; })()}<i class="${attOk?'o':'b'}">ASSETTO</i><i class="${PH.dem.size&&!PH.tawsNd?'o':'w'}">TERRENO</i>${PH.statoHtml?PH.statoHtml():`<i class="${navigator.onLine?'o':'w'}">NET</i>`}`;
+      `${(()=>{ const g=PH.gpsQ?PH.gpsQ():{c:gpsOk?'o':'b',n:null}; return `<i class="${g.c}">${PH.src==='glo'?'GLO 2':'GPS'}${g.n!=null?' '+g.n:''}</i>`; })()}<i class="${attOk?'o':'b'}">ASSETTO</i><i class="${PH.dem.size&&!PH.tawsNd&&!(S.gpsReal&&!gpsOk)?'o':'w'}">TERRENO</i>${PH.statoHtml?PH.statoHtml():`<i class="${navigator.onLine?'o':'w'}">NET</i>`}`;
     if(PH.statH!==sh || !st.firstChild){ PH.statH=sh; st.innerHTML=sh; }
   }
   if(S.gpsReal && !lost('att')) PH.seenAll=true;             // dopo il primo fix le perdite le segnalano le bandierine rosse
@@ -3861,6 +3907,7 @@ PH.afterFrame=function(g,dt){
     try{ PH_nearFields(); }catch(e){}
     try{ PH.renderAsp(); }catch(e){ console.error(e); }
     try{ PH.simTick(); if(PH.sim && !el('phSim').hidden) PH.renderSim(); }catch(e){ console.error(e); }
+    try{ PH.checkGps(); }catch(e){ console.error(e); }
     try{ PH.applyForecast(); PH.checkTerrain(); PH.checkAirspace(); PH.checkSun(); }catch(e){ console.error(e); }
     if(PH.demVer!==PH.demVerSeen && now-(PH.demRast||0)>1500){ PH.demVerSeen=PH.demVer; PH.demRast=now; MR.zi=-1; PH.fieldElev(); }
   }
@@ -3924,8 +3971,8 @@ PH.renderLog=function(){
   box.querySelectorAll('[data-show]').forEach(b=>b.addEventListener('click',async()=>{ const f=book[+b.dataset.show];
     if(PH.trackShow&&PH.trackShow.k===f.start){ PH.trackShow=null; PH.renderLog(); return; }
     const pts=await ptsOf(f); if(pts.length<2){ toast('TRACCIA VUOTA'); return; }
-    PH.trackShow={k:f.start,pts}; const mid=pts[Math.floor(pts.length/2)], cosl=Math.cos(S.lat*D2R);
-    PH.pan={E:(mid[1]-S.lon)*111320*cosl,N:(mid[0]-S.lat)*110540}; PH.panBtn&&PH.panBtn();
+    PH.trackShow={k:f.start,pts}; const mid=pts[Math.floor(pts.length/2)];
+    PH.pan={E:(mid[1]-S.lon)*ORIGIN.m,N:(mid[0]-S.lat)*110540}; PH.panBtn&&PH.panBtn();
     if(PH.ui==='simple') PH.setUi('full');
     PH.show('volo'); if(PAGE!=='map') togglePage(); toast('TRACCIA SULLA MAPPA · ⌖ PER TORNARE SULL\'AEREO'); }));
   el('phCsv').addEventListener('click',()=>{ const rows=['data;velivolo;partenza;arrivo;decollo;atterraggio;durata_min;km;quota_max_ft'].concat(book.map(f=>{
@@ -4337,6 +4384,7 @@ function frame(now){
     P.lastDraw=now; }
   const t0=performance.now();
   try{ PH&&PH.sane(); }catch(e){}
+  try{ PH&&origineSegue(); }catch(e){ if(!PH.oriErr){ PH.oriErr=true; PH.logErr&&PH.logErr('origine del piano: '+String(e&&e.message||e)); } }   // prima di tutto il resto: nel fotogramma c'è un piano solo
   try{ frameBody(now); FRAME_OK=now; }
   catch(e){ FRAME_ERR++; FRAME_LAST_ERR=String(e&&e.message||e);
     if(FRAME_ERR%120===1) console.error('fotogramma', e);
@@ -4984,6 +5032,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ["1.0.227","Calcoli precisi in tutta Italia, e il GPS perso adesso si sente. Le distanze est-ovest usavano la scala della latitudine di Carolina: al Nord andava bene, ma scendendo l'errore cresceva (circa 6% a Roma, 9% a Cagliari, 12% a Comiso) e l'asse della pista, il circuito e il finale risultavano storti. Nelle prove simulate a Cagliari e a Comiso si arrivava oltre 100 metri di lato in finale; ora si resta entro 5 metri. Il riferimento segue l'aereo durante il volo, senza scatti sulla mappa e mai in base o in finale. Vicino a Carolina i numeri sono quelli di prima. GPS perso o impreciso in volo: oltre alle croci rosse lo dice la voce, una volta, dopo qualche secondo («GPS PERSO · NESSUN AVVISO DI TERRENO E SPAZI AEREI»), e avvisa quando torna valido. Finché manca, gli spazi aerei non vengono più calcolati dall'ultima posizione e l'etichetta TERRENO diventa gialla. Le soglie del terreno non cambiano."],
   ["1.0.226","Più sicurezza su avvisi di terreno, manovre e GPS. Un tocco su «TERRENO! CABRA» ora lo fa tacere 10 secondi, non più 60: se il pericolo c'è ancora, torna con la voce; se compare proprio sotto il dito, il tocco non conta. Spirale e inversione si annullano se scegli un'altra destinazione, cambi rotta o premi EMERGENZA (motore piantato: niente «sali»), se esci dal cerchio, se perdi il GPS per 15 secondi o se durano più del doppio del previsto; la spirale finisce anche quando il punto è dentro il cerchio. Una posizione imprecisa (oltre 100 m, presa dalla rete e non dai satelliti) non entra più nello strumento: prima poteva far segnare un decollo finto in hangar o chiudere il volo e zittire gli avvisi; ora compare «GPS IMPRECISO» e poi le croci rosse. Le soglie del terreno non cambiano."],
   ["1.0.225","Salita per tempo e niente ritorno indietro (segnalazione dell'autore, volo verso Aosta). Seguendo una rotta, il terreno davanti ora si guarda lungo la rotta: prima si guardava solo dritto sulla prua, e in una valle che gira l'app vedeva la montagna oltre la curva, chiedeva migliaia di piedi in più e faceva tornare indietro. La salita comincia per tempo: quando, salendo piano, serve cominciare per essere alla quota giusta al punto dopo o prima di una cresta, compare «SALI ORA A … FT · SERVONO TRA … KM» (fino a 40 km prima). La salita anticipata non supera il limite VDS e non entra nelle zone vietate al tuo tipo di volo. Se serve comunque girare, la spirale può essere più stretta (fino a 30°) e con più giri, e si lascia con la prua verso il punto; l'inversione resta solo se non c'è spazio per nessun cerchio. Se più avanti serve una quota oltre la tangenza del tuo velivolo, lo dice subito. «TERRENO! CABRA» non è cambiato: guarda sempre dove sta andando l'aereo."],
   ["1.0.224","Controllo generale. L'orizzonte non si blocca più mentre il Piano calcola la rotta di un DIRECT TO: su un telefono lento poteva restare fermo un paio di secondi. Se scegli un altro DIRECT TO mentre il primo è in calcolo, vale l'ultimo. Strumenti classici, striscia del profilo e profilo verticale: con il GPS perso compare la croce rossa o la scritta GPS PERSO, prima restava l'ultimo valore. Rotta sul dito: un calcolo ancora in corso non cancella più il punto appena aggiunto; togliendo l'ultimo punto la rotta si annulla, invece di riportarti a uno già passato; «Sposta» non sposta più un altro punto se intanto la rotta avanza. Il profilo verticale passa anche dal primo punto della rotta, se ci stai ancora andando."],

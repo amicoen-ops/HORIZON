@@ -52,8 +52,8 @@ const CFG={
   toutPronto:30000      // ms di attesa del riquadro già pronto su GitHub: poi si passa a Overpass
 };
 const KEY_I='ia517p_prati_idx', KEY_G='ia517p_prati_ind', KEY_M='ia517p_prati_miei';
-const CO=Math.cos(ORIGIN.lat*D2R), M_LAT=110540, M_LON=111320;
-const lat2N=N=>ORIGIN.lat+N/M_LAT, lon2E=E=>ORIGIN.lon+E/(M_LON*CO);
+const CO=()=>ORIGIN.m/111320, M_LAT=110540;                       // l'origine del piano segue l'aereo: qui niente valori fermi
+const lat2N=N=>ORIGIN.lat+N/M_LAT, lon2E=E=>ORIGIN.lon+E/ORIGIN.m;
 const quota=(E,N)=>phDemAt(lat2N(N),lon2E(E),11);                 // rilievo fine (z11) se c'è, altrimenti il meglio che c'è
 const ora=()=>performance.now();
 
@@ -91,7 +91,7 @@ function forma(id,c,g,chiusa){
   let n=g.length>>1; if(chiusa&&n>1&&g[0]===g[2*n-2]&&g[1]===g[2*n-1]) n--;
   const E=new Float64Array(n), N=new Float64Array(n); let e0=1e12,e1=-1e12,n0=1e12,n1=-1e12,la=0;
   for(let i=0;i<n;i++){ const q=enu(g[2*i]/1e5,g[2*i+1]/1e5); E[i]=q.E; N[i]=q.N; la+=g[2*i]/1e5; if(q.E<e0) e0=q.E; if(q.E>e1) e1=q.E; if(q.N<n0) n0=q.N; if(q.N>n1) n1=q.N; }
-  return {id,c,E,N,e0,e1,n0,n1,cE:(e0+e1)/2,cN:(n0+n1)/2,kx:Math.cos(la/n*D2R)/CO,strips:null,path:null}; }   // kx: metri veri per metro E di enu() a quella latitudine
+  return {id,c,E,N,e0,e1,n0,n1,cE:(e0+e1)/2,cN:(n0+n1)/2,kx:Math.cos(la/n*D2R)/CO(),strips:null,path:null}; }   // kx: metri veri per metro E di enu() a quella latitudine
 function apri(rec){
   const T={k:rec.k,t:rec.t,ok:[],no:[],li:[],pl:[],tr:null,u:ora()};
   for(const o of rec.ok||[]){ const f=forma(o[0],o[1]?'v':'m',o[2],true); if(f.E.length>=3){ let x=0,y=0; for(let i=0;i<f.E.length;i++){ x+=f.E[i]; y+=f.N[i]; } f.mE=x/f.E.length; f.mN=y/f.E.length; T.ok.push(f); } }
@@ -295,7 +295,7 @@ const mieiSalva=()=>{ lsSet(KEY_M,MIEI); mieiC=null; VIRT.clear(); GEN++; };    
 const mieiE=()=>mieiC||(mieiC=MIEI.map(m=>{ const q=enu(+m.lat,+m.lon); return {m,E:q.E,N:q.N,k:chiave(+m.lat,+m.lon)}; }));
 // la striscia di un prato segnato dove la mappa non ha un'area: un rettangolo lungo l'asse, fatto come le aree della mappa
 function virtuale(q){ let v=VIRT.get(q.m.id); if(v) return v;
-  const kx=Math.cos(q.m.lat*D2R)/CO, th=q.m.asse*D2R, ux=Math.sin(th), uy=Math.cos(th), h=CFG.mioL/2, w=CFG.larg/2;
+  const kx=Math.cos(q.m.lat*D2R)/CO(), th=q.m.asse*D2R, ux=Math.sin(th), uy=Math.cos(th), h=CFG.mioL/2, w=CFG.larg/2;
   const P=[[-h,-w],[h,-w],[h,w],[-h,w]].map(([a,t])=>[a*ux+t*uy,a*uy-t*ux]);          // metri veri attorno al punto
   const E=Float64Array.from(P,p=>q.E+p[0]/kx), N=Float64Array.from(P,p=>q.N+p[1]);
   v={id:'mio'+q.m.id,c:'m',E,N,e0:Math.min(...E),e1:Math.max(...E),n0:Math.min(...N),n1:Math.max(...N),cE:q.E,cN:q.N,mE:q.E,mN:q.N,kx,path:null,virt:true,
@@ -336,11 +336,12 @@ PH.pratoSegna=function(){
 // ---- scelta dei prati nella zona di planata (a pezzi di 4 ms) ----
 let BEST=null, lavoro=false, ultimo=0;
 async function scegli(z){
-  lavoro=true; let t0=ora(); const fiato=async()=>{ if(ora()-t0>4){ await new Promise(r=>setTimeout(r,0)); t0=ora(); } };
+  lavoro=true; let t0=ora(); const ov=ORIGIN.v, piano=()=>{ if(ORIGIN.v!==ov){ ultimo=0; throw 0; } };   // origine spostata a metà conto: si butta e si rifà subito (resta il risultato di prima)
+  const fiato=async()=>{ if(ora()-t0>4){ await new Promise(r=>setTimeout(r,0)); t0=ora(); piano(); } };
   try{
     const zx=z.pts.map(q=>q.E), zy=z.pts.map(q=>q.N), e0=Math.min(...zx), e1=Math.max(...zx), n0=Math.min(...zy), n1=Math.max(...zy);
     const ks=[]; for(let la=Math.floor(lat2N(n0)/CFG.cella+1e-9);la<=Math.floor(lat2N(n1)/CFG.cella+1e-9)&&ks.length<CFG.mem;la++) for(let lo=Math.floor(lon2E(e0)/CFG.cella+1e-9);lo<=Math.floor(lon2E(e1)/CFG.cella+1e-9)&&ks.length<CFG.mem;lo++) ks.push(la+'_'+lo);
-    for(const k of ks) if(IDX[k]&&!MEM.has(k)) await carica(k);
+    for(const k of ks) if(IDX[k]&&!MEM.has(k)){ await carica(k); piano(); }
     const visti=new Set(), cand=[], NO=[], LI=[], PL=[], m=600;
     for(const k of ks){ const T=MEM.get(k); if(!T) continue; T.u=ora();
       for(const f of T.ok){ if(visti.has(f.id)) continue; visti.add(f.id); if(f.mE<e0||f.mE>e1||f.mN<n0||f.mN>n1||!pip(f.mE,f.mN,zx,zy)) continue;
@@ -369,6 +370,14 @@ async function scegli(z){
     BEST={t:ora(),z,list,no:NO.filter(f=>f.c==='p'),pl:PL,gen:GEN,tr:null};
   }catch(e){} finally{ lavoro=false; }
 }
+// l'origine del piano E/N si è spostata (index.html, origineVai): riquadri aperti e prati scelti passano nel piano nuovo
+ORI_CB.push(T=>{ const {a,b,c}=T, F=new Set(), X=[], fatti=new Set(); mieiC=null;
+  for(const t of MEM.values()){ for(const l of [t.ok,t.no,t.li]) for(const f of l) F.add(f); for(const q of t.pl) X.push(q); }
+  VIRT.clear(); LST=null;
+  if(BEST){ if(T.salto) BEST=null; else { for(const r of BEST.list){ F.add(r.p); X.push(r,r.A,r.B); } for(const f of BEST.no) F.add(f); X.push(...BEST.pl); BEST.tr=null; } }
+  for(const f of F){ for(let i=0;i<f.E.length;i++){ f.E[i]=f.E[i]*a+b; f.N[i]+=c; }
+    f.e0=f.e0*a+b; f.e1=f.e1*a+b; f.n0+=c; f.n1+=c; f.cE=f.cE*a+b; f.cN+=c; if(f.mE!=null){ f.mE=f.mE*a+b; f.mN+=c; } f.kx/=a; f.path=null; }
+  for(const q of X) if(!fatti.has(q)){ fatti.add(q); T.p(q); } });
 const serve=()=>!!PH.emerg || (PH.ui!=='simple' && PH.glideOn && !(PH.lyr&&PH.lyr.prati===false));   // nell'interfaccia semplice la mappa non c'è: solo in emergenza
 function passo(){
   if(lavoro) return; const now=ora();

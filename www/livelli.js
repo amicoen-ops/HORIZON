@@ -20,14 +20,14 @@ const COL=c=>{ c=String(c||'').toUpperCase(); if(/^(P|R)$/.test(c)) return [255,
 // ---- spazi aerei sulla mappa ----
 let cache={t:0,key:'',list:[]};
 const geoC=new WeakMap();                                         // geometria per spazio, calcolata una volta
-function geo(a){ const o=ORIGIN.lat+','+ORIGIN.lon; let v=geoC.get(a); if(v&&v.o===o&&v.n===a.pts.length) return v;
+function geo(a){ const o=ORIGIN.v; let v=geoC.get(a); if(v&&v.o===o&&v.n===a.pts.length) return v;
   const p=a.pts.map(q=>enu(q.lat,q.lon)); let e0=1e12,e1=-1e12,n0=1e12,n1=-1e12;
   for(const q of p){ if(q.E<e0) e0=q.E; if(q.E>e1) e1=q.E; if(q.N<n0) n0=q.N; if(q.N>n1) n1=q.N; }
   const cE=(e0+e1)/2, cN=(n0+n1)/2, path=new Path2D();            // attorno al centro: numeri piccoli, niente errori di arrotondamento lontano dall'origine
   p.forEach((q,i)=>i?path.lineTo(q.E-cE,q.N-cN):path.moveTo(q.E-cE,q.N-cN)); path.closePath();
   v={o,n:a.pts.length,p,cE,cN,hE:(e1-e0)/2,hN:(n1-n0)/2,path,vt:0,bad:false,off:false,lt:0,li:-1}; geoC.set(a,v); return v; }
 function visibili(c,rng){
-  const now=performance.now(), key=Math.round(c.E/2000)+','+Math.round(c.N/2000)+','+rng;
+  const now=performance.now(), key=Math.round(c.E/2000)+','+Math.round(c.N/2000)+','+rng+','+ORIGIN.v;
   if(now-cache.t<1500 && cache.key===key) return cache.list;
   const out=[], ll={lat:ORIGIN.lat+c.N/110540, lon:ORIGIN.lon+c.E/(111320*Math.cos(ORIGIN.lat*D2R))}, dLa=rng*1.8/110540, dLo=rng*1.8/(111320*Math.cos(ll.lat*D2R));
   for(const a of (PH.aspList?PH.aspList():[])){ const bb=a.bb; if(!bb||!a.pts||a.pts.length<3) continue; if(/^(FIR|UIR)$/i.test(a.cls)) continue;

@@ -72,6 +72,8 @@ PH.glideZone=function(subito){
   let max=0; for(const q of p) if(q.r>max) max=q.r;
   Z={t:J.t,ac:a.ac,alt:a.alt,pts:p,P:a.P,max}; J=null; return Z;
 };
+// l'origine del piano E/N si è spostata (index.html, origineVai): la zona a schermo passa nel piano nuovo, il conto a metà si rifà
+ORI_CB.push(T=>{ J=null; if(T.salto) Z=null; if(Z){ T.p(Z.ac); Z.pts.forEach(T.p); } });
 // arrivo su un punto qualsiasi {E,N,elev} con le stesse regole dei campi (lo usa atterraggi.js per i prati)
 PH.glideArr=function(p){ const s=stato(); return s?arrivo(s.ac,s.alt,p,s.P):null; };
 // campi in ordine di convenienza: prima i raggiungibili (più margine, piste conosciute), poi i più vicini
