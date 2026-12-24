@@ -89,14 +89,14 @@ Tre pagine (VOLO, ARRIVO, PILOTA), avvisi su più righe, dati in più dallo stru
 1. ~~TAWS e spazi aerei tacciono finché il diario non vede il decollo.~~ **Fatto** (vedi sezione 1). Resta com'era la quota obiettivo sul terreno («SALI A») e la discesa guidata, che seguono ancora il diario.
 2. **Origine fissa del piano E/N (Carolina).** Lontano dal 45°N assi pista e circuiti sono storti: a Comiso, sull'asse vero a 1500 m, lo strumento calcola 88 m di scarto. Mediana sulle piste: Sicilia 64 m, Sud e Sardegna 44 m, Nord Italia 3 m. Proposta: portare l'origine sulla posizione al primo fix e quando ci si sposta di oltre 100 km. È un lavoro a parte, da provare bene.
 3. ~~TAWS senza rilievo davanti.~~ **Fatto** (vedi sezione 1).
-4. **Tocco sull'avviso rosso:** toglie anche voce e vibrazione per 60 s, anche per «TERRENO! CABRA».
+4. **Fatto nella 1.0.226.** **Tocco sull'avviso rosso:** toglie anche voce e vibrazione per 60 s, anche per «TERRENO! CABRA».
 5. **«TRAMONTO TRA 10 MINUTI»** è rosso al centro e torna ogni secondo per 5 minuti. Proposta: bandierina gialla.
 6. **Vento per la scelta della pista:** lo stimato vecchio di ore e il previsto senza data valgono come «verificato»; il previsto resta quello della destinazione di prima. Proposta: stimato valido 20 minuti, previsto qualche ora, altrimenti «PISTA NON VERIFICATA».
-7. **Fix imprecisi presi come GPS buono** (posizione di rete, ±500–2000 m): serve una soglia di precisione scelta da te.
+7. **Fatto nella 1.0.226.** **Fix imprecisi presi come GPS buono** (posizione di rete, ±500–2000 m): serve una soglia di precisione scelta da te.
 8. **Carburante:** all'atterraggio ora resta il residuo solo per chi lo imposta a mano. Chi usa il piano, alla seconda tratta senza rifornire, riparte dal pieno del piano. Vuoi il residuo per tutti?
 9. **«Prima del volo»** può comparire sopra lo strumento se l'app si apre già in volo e il fix non è ancora arrivato.
 10. **Chiamata radio «base»:** sparisce quando inizia la virata base (compare già «finale»). Proposta: 12 s di coda come per il finale.
-11. **Manovra guidata (spirale, inversione):** non ha tempo massimo e non si annulla con un DIRECT TO; finché dura i messaggi sono muti.
+11. **Fatto nella 1.0.226.** **Manovra guidata (spirale, inversione):** non ha tempo massimo e non si annulla con un DIRECT TO; finché dura i messaggi sono muti.
 12. **Cambio pista senza isteresi** con vento attorno alle soglie: da verificare in volo.
 13. **Caselle sotto lo strumento e pagina mappa:** a GPS perso restano scritti gli ultimi valori (sull'orizzonte ci sono le croci rosse). Proposta: «---».
 14. **Sigle doppie dei campi** (13 sigle, 29 campi: Molinella, Albatros…): correzione del carburante e «proveniente da» possono prendere l'omonimo.
