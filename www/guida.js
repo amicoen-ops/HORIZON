@@ -213,6 +213,13 @@ const G=[
   {id:'velivoli',t:'Velivoli, carico e centraggio',h:`
     <p>Impostazioni › Velivoli: più velivoli, uno attivo. Ogni scheda ha velocità (VS0, VS1, VFE, VA, VNO, VNE, Vx, Vy, planata, avvicinamento, circuito, crociera), salita, efficienza, distanze, vento al traverso massimo, carburante, pesi e bracci per il centraggio, equipaggiamento (transponder, radio, ELT, paracadute).</p>
     <p>Puoi esportare e importare i velivoli in un file, oppure partire dal <a href="#" data-g="catalogo">catalogo</a>.</p>`},
+  {id:'calcoli',t:'Calcolatori (funzione a scelta)',h:`
+    <p>Si accendono in Impostazioni › <b>Funzioni a scelta</b> › Calcolatori; poi li trovi in <b>ALTRO › CALCOLATORI</b>. Scrivi i valori o usa − e +. <b>Dal volo</b> copia quelli dello strumento (vento, traccia, velocità al suolo, quota, distanza lungo la rotta, carburante) solo se sono freschi, e accanto dice da dove vengono. Il tasto in alto a destra passa da km/h e km a nodi e NM.</p>
+    <ul><li><b>Pista</b>: vento contrario e al traverso, e quanto pesa sul limite del tuo velivolo (giallo oltre il 75%, rosso oltre il 100%).</li>
+    <li><b>Deriva</b>: la prua da tenere per seguire una rotta con quel vento, e la velocità al suolo. <b>Vento</b>: il contrario, trova il vento da prua, velocità vera, traccia e velocità al suolo.</li>
+    <li><b>Densità</b>: quota di pressione e di densità, e la salita prevista dal profilo del velivolo. <b>Vel. vera</b>: dalla velocità indicata del tuo anemometro.</li>
+    <li><b>Viaggio</b>: tempo, consumo e carburante all'arrivo, con gli stessi colori della pagina Carburante. <b>Discesa</b>: a quanti km dall'arrivo cominciare. <b>Unità</b>: conversioni.</li></ul>
+    <p>La temperatura la scrivi tu: il telefono non misura quella dell'aria. I valori non si salvano quando chiudi l'app. Se arriva un avviso rosso la pagina si chiude da sola, così lo vedi sullo strumento; riaprendola ritrovi i valori. Valgono sempre il manuale di volo e gli strumenti di bordo.</p>`},
   {id:'simula',t:'Simulazione e volo dimostrativo',h:`
     <p>ALTRO › SIMULA (oppure Impostazioni › Simulazione, che c'è anche nell'interfaccia semplice): un volo finto con avvisi veri, utile per provare rotte, circuito, TAWS e spazi aerei a terra. «Direct to un campo» › «Avvia la simulazione». Durante la simulazione LIVELLA è disattivato.</p>`},
   {id:'gps',t:'GPS esterno, quota e senza internet',h:`
