@@ -152,8 +152,12 @@
 .ph-alert{position:absolute;left:50%;top:15%;transform:translateX(-50%);max-width:86%;padding:8px 14px;border-radius:10px;
     font:700 clamp(13px,3.4vw,20px) "Oxanium",system-ui,sans-serif;letter-spacing:.06em;text-align:center;z-index:5;pointer-events:auto;cursor:pointer}
   .ph-alert small{display:block;font:600 10px system-ui,sans-serif;letter-spacing:.02em;opacity:.8;margin-top:2px}
-  .ph-alert.w{background:#d4141b;color:#fff;box-shadow:0 0 0 3px rgba(255,60,60,.45)}
+  .ph-alert.w{z-index:8;background:#d4141b;color:#fff;box-shadow:0 0 0 3px rgba(255,60,60,.45)}
   .ph-alert.c{background:#ffb020;color:#1b1200}
+  #hzAvSu{position:fixed;left:0;right:0;top:0;padding-top:env(safe-area-inset-top,0px);background:#8f0c12;z-index:2147481000;display:flex;box-shadow:0 0 0 3px rgba(255,60,60,.45),0 6px 24px rgba(0,0,0,.6)}
+  #hzAvSu[hidden]{display:none} #hzAvSu button{min-height:60px;border:0;color:#fff;font:700 clamp(14px,3.8vw,20px) "Oxanium",system-ui,sans-serif;touch-action:manipulation}
+  #hzAvSu .t{flex:1;min-width:0;background:#d4141b;padding:8px 12px;letter-spacing:.04em;text-align:center} #hzAvSu small{display:block;font:600 11px system-ui,sans-serif;letter-spacing:.02em;margin-top:2px}
+  #hzAvSu .s{flex:none;background:#8f0c12;padding:8px 12px;font-size:14px}
   .ph-wait{position:absolute;inset:22% 12%;background:rgba(7,10,15,.92);border:1px solid #3a4250;border-radius:14px;padding:14px;
     display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center;z-index:6}
   .ph-wait b{font:700 16px "Oxanium",system-ui,sans-serif;color:var(--cyan)} .ph-wait span{font-size:13px;color:var(--dim)}
@@ -1553,7 +1557,7 @@ function frameBody(now){
   if(PH) PH.afterFrame(g,dt);
   learnUpdate(dt);
   if(drawErr) throw drawErr;                       // l'errore resta segnalato come prima, ma dopo i controlli di sicurezza
-  if(PROMPT && performance.now()>PROMPT.until) promptAnswer(false);
+  if(PROMPT && performance.now()>PROMPT.until) promptAnswer(false,true);
 }
 
 // ---------------- manopola e menu ----------------
@@ -1937,8 +1941,9 @@ function askShow(text,yes,secs,no){ PROMPT={text,yes,no,until:performance.now()+
 addEventListener('DOMContentLoaded',()=>{ [['promptYes',true],['promptNo',false]].forEach(([id,ok])=>{ const b=el(id); if(!b) return;
   ['pointerdown','pointerup','touchstart'].forEach(t=>b.addEventListener(t,e=>e.stopPropagation()));
   b.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); if(PROMPT) promptAnswer(ok); }); }); });
-function promptAnswer(ok){ const p=PROMPT; PROMPT=null; el('prompt').hidden=true;
-  if(p && ok){ try{ p.yes(); }catch(e){ console.error(e); toast('OPERAZIONE NON RIUSCITA'); } } else if(p){ try{ p.no&&p.no(); }catch(e){} toast('IGNORATO'); } }
+// scaduto: nessuno ha risposto in tempo. Non è un «no»: chi chiede un consenso deve poterli distinguere
+function promptAnswer(ok,scaduto){ const p=PROMPT; PROMPT=null; el('prompt').hidden=true;
+  if(p && ok){ try{ p.yes(); }catch(e){ console.error(e); toast('OPERAZIONE NON RIUSCITA'); } } else if(p){ try{ p.no&&p.no(!!scaduto); }catch(e){} toast(scaduto?'NESSUNA RISPOSTA':'IGNORATO'); } }
 function offerRoute(r,src){
   if(!r||!Array.isArray(r.wps)||!r.wps.length) return;
   setRoutes(ROUTES.filter(x=>x.id!==r.id).concat([r]));
@@ -2746,6 +2751,13 @@ PH.pistaChiedi=function(u,rw,kind,near,mid){ PH.aTerra(()=>
 };
 // consenso al conteggio: chiesto una volta al primo campo, poi si cambia in Impostazioni › Condivisione anonima
 PH.contaOk=()=>lsGet('ia517p_conta',null);
+// Chi non risponde in tempo non ha detto di no: la domanda torna dopo un altro volo, al massimo CONTA_GIRI volte in tutto.
+// Fino alla 1.0.228 il tempo scaduto valeva come «no» per sempre: chi risulta escluso la rivede una volta sola.
+PH.CONTA_GIRI=3;
+PH.contaGiri=function(){ let g=lsGet('ia517p_conta_giri',null);
+  if(g===null){ g=0; if(PH.contaOk()===false){ g=PH.CONTA_GIRI-1; lsSet('ia517p_conta',null); } lsSet('ia517p_conta_giri',g); }
+  return g; };
+try{ PH.contaGiri(); }catch(e){}
 PH.contaCampo=function(tipo){
   if(PH.demo||PH.sim||!S.gpsReal) return;
   const f=FIELDS.filter(x=>x.kind!=='wp').map(x=>({x,d:distBrg(S,x).d})).sort((a,b)=>a.d-b.d)[0];
@@ -2753,8 +2765,9 @@ PH.contaCampo=function(tipo){
   const segna=()=>{ const C=lsGet('ia517p_conta_dati',null)||{dal:Date.now(),campi:{}}; const c=C.campi[f.x.id]||(C.campi[f.x.id]={d:0,a:0}); c[tipo]++; lsSet('ia517p_conta_dati',C); };
   const ok=PH.contaOk();
   if(ok===true) segna();
-  else if(ok===null && !PH.contaChiesto){ PH.contaChiesto=1;
-    PH.aTerra(()=>ask('CONTEGGIO ANONIMO DEI CAMPI USATI? AIUTA A MIGLIORARE LE MAPPE',()=>{ lsSet('ia517p_conta',true); segna(); },30,()=>{ PH.contaChiesto=0; lsSet('ia517p_conta',false); })); }
+  else if(ok===null && !PH.contaChiesto && PH.contaGiri()<PH.CONTA_GIRI){ PH.contaChiesto=1;
+    PH.aTerra(()=>ask('CONTEGGIO ANONIMO DEI CAMPI USATI? AIUTA A MIGLIORARE LE MAPPE',()=>{ lsSet('ia517p_conta',true); segna(); },60,scaduto=>{ PH.contaChiesto=0;
+      if(scaduto) lsSet('ia517p_conta_giri',PH.contaGiri()+1); else lsSet('ia517p_conta',false); })); }
 };
 // una volta alla settimana, a terra e con la rete, il conteggio parte in una sola mail
 PH.contaInvia=async function(){
@@ -3422,6 +3435,32 @@ PH.showAlert=function(level,text,key){
     if(k) PH.alertMute[k]=/^asp/.test(k)?true:Date.now()+(urg?PH.ALERT_URG_MS:60000); PH.act&&PH.act('avviso tolto '+k); };
   clearTimeout(PH.alertT); PH.alertT=setTimeout(()=>{ d.hidden=true; },level==='W'?4000:6000);
 };
+// ---- avviso rosso sopra le pagine ----
+// #phAlert sta sullo strumento: con una pagina aperta (Piano, Carburante, Emergenza, menu…) l'avviso rosso si sentiva ma non si
+// vedeva. Qui se ne mostra una copia sopra a tutto, solo finché quello vero è acceso e coperto. La pagina resta aperta (non si
+// perde quello che si sta scrivendo e l'Emergenza non sparisce). Copre solo la riga del titolo, con «Strumento» nello stesso
+// posto del tasto della pagina: così non nasconde dati (il campo da raggiungere!) e chi torna indietro non zittisce. Tocco sul
+// testo = come sull'avviso vero.
+PH.avvisoCoperto=function(){ const d=el('phAlert'); if(!d||d.hidden||d.dataset.lv!=='W') return false;
+  const r=d.getBoundingClientRect(), u=el('unit'); if(!r.width) return true;
+  const su=document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).find(x=>!x.closest('#hzAvSu'));
+  return !(su&&u&&u.contains(su)); };
+PH.avvisoSopra=function(){ let b=el('hzAvSu'); const on=PH.avvisoCoperto();
+  if(!on){ if(b) b.hidden=true; return; }
+  const d=el('phAlert');
+  if(!b){ b=document.createElement('div'); b.id='hzAvSu'; b.setAttribute('role','alert'); b.innerHTML='<button type="button" class="s">◀ Strumento</button><button type="button" class="t"></button>';
+    b.querySelector('.t').onclick=ev=>{ ev.stopPropagation(); d.onclick&&d.onclick(ev); PH.avvisoSopra(); };
+    b.querySelector('.s').onclick=ev=>{ ev.stopPropagation(); PH.vaiStrumento(); PH.avvisoSopra(); };
+    document.body.appendChild(b); }
+  const t=b.querySelector('.t'); if(t.dataset.h!==d.innerHTML){ t.dataset.h=d.innerHTML; t.innerHTML=d.innerHTML; }
+  b.hidden=false; };
+// torna allo strumento da qualunque pagina: quelle create al volo si chiudono con il loro tasto in alto
+PH.vaiStrumento=function(){ PH.act&&PH.act('avviso: allo strumento'); document.querySelectorAll('.ph-sheet[id]').forEach(s=>{
+    if(!s.hidden && !s.matches('.ph-terms') && !['phPiano','phImp','phInfo','phSim','phProf','phFuel','phTrf'].includes(s.id)){ for(let i=0;i<3&&s.isConnected&&!s.hidden;i++){ const c=s.querySelector('.ph-sheet-h button'); if(!c) break; c.click(); } } });   // «Indietro» può voler dire una pagina interna: fino a tre volte
+  PH.tourEnd&&PH.tourEnd(); document.querySelectorAll('.hz-doc-v [data-a=x],#hzDocX,#hzTfX').forEach(b=>b.click());   // giro guidato, foto e documenti del campo, taratura
+  PH.moreOpen&&PH.moreOpen(false); PH.show('volo'); };
+{ const sa=PH.showAlert; PH.showAlert=function(){ const r=sa.apply(this,arguments); try{ PH.avvisoSopra(); }catch(e){} return r; };
+  setInterval(()=>{ try{ PH.avvisoSopra(); }catch(e){} },250); }
 // lo spazio aereo torna ad avvisare quando ne sei uscito da più di 2 minuti
 setInterval(()=>{ const now=Date.now(); for(const k in PH.alertMute) if(PH.alertMute[k]===true && now-(PH.alertSeen[k]||0)>120000) delete PH.alertMute[k]; },10000);
 // «in volo» per gli avvisi di terreno e di spazio aereo: il volo visto dal diario (oltre 55 km/h al suolo), oppure in aria
@@ -5032,6 +5071,7 @@ const PH_INFO={
   impronta:'HZ·ED·2026·DA8A3A7ED40C',                    // impronta dell'autore: nelle segnalazioni, in Info e nella filigrana
 };
 const PH_CHANGES=[
+  ['1.0.229','Avvisi rossi sopra ogni pagina: con Piano, Carburante, Impostazioni, Emergenza o un\'altra pagina aperta, prima l\'avviso rosso si sentiva a voce ma restava nascosto. Ora compare in alto sopra la pagina, che resta aperta: tocca il testo per zittirlo come sullo strumento, oppure «Strumento» per tornarci subito. Vale anche per i Calcolatori, che non si chiudono più da soli. Conteggio anonimo dei campi: se non rispondi in tempo non vale più come un «no», l\'app lo richiede a terra dopo un altro volo, al massimo tre volte; chi risultava escluso rivede la domanda una volta sola. Le soglie degli avvisi non cambiano.'],
   ['1.0.228','Calcolatori, funzione a scelta (Impostazioni › Funzioni a scelta): in ALTRO compare CALCOLATORI con vento sulla pista e percentuale del tuo limite al traverso, correzione di deriva, trova il vento, quota di densità con la salita prevista, velocità vera, tempo e carburante, inizio discesa e unità di misura. «Dal volo» copia i valori dallo strumento, solo se sono freschi, e dice da dove vengono. In km/h o in nodi. Spenta di serie: chi non la accende non vede niente di nuovo.'],
   ["1.0.227","Calcoli precisi in tutta Italia, e il GPS perso adesso si sente. Le distanze est-ovest usavano la scala della latitudine di Carolina: al Nord andava bene, ma scendendo l'errore cresceva (circa 6% a Roma, 9% a Cagliari, 12% a Comiso) e l'asse della pista, il circuito e il finale risultavano storti. Nelle prove simulate a Cagliari e a Comiso si arrivava oltre 100 metri di lato in finale; ora si resta entro 5 metri. Il riferimento segue l'aereo durante il volo, senza scatti sulla mappa e mai in base o in finale. Vicino a Carolina i numeri sono quelli di prima. GPS perso o impreciso in volo: oltre alle croci rosse lo dice la voce, una volta, dopo qualche secondo («GPS PERSO · NESSUN AVVISO DI TERRENO E SPAZI AEREI»), e avvisa quando torna valido. Finché manca, gli spazi aerei non vengono più calcolati dall'ultima posizione e l'etichetta TERRENO diventa gialla. Le soglie del terreno non cambiano."],
   ["1.0.226","Più sicurezza su avvisi di terreno, manovre e GPS. Un tocco su «TERRENO! CABRA» ora lo fa tacere 10 secondi, non più 60: se il pericolo c'è ancora, torna con la voce; se compare proprio sotto il dito, il tocco non conta. Spirale e inversione si annullano se scegli un'altra destinazione, cambi rotta o premi EMERGENZA (motore piantato: niente «sali»), se esci dal cerchio, se perdi il GPS per 15 secondi o se durano più del doppio del previsto; la spirale finisce anche quando il punto è dentro il cerchio. Una posizione imprecisa (oltre 100 m, presa dalla rete e non dai satelliti) non entra più nello strumento: prima poteva far segnare un decollo finto in hangar o chiudere il volo e zittire gli avvisi; ora compare «GPS IMPRECISO» e poi le croci rosse. Le soglie del terreno non cambiano."],
