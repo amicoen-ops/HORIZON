@@ -161,11 +161,6 @@ function base(){ const p=(k,v,s)=>{ if(V[k]==null){ V[k]=v; da[k]=s; } }; p('tas
 PH.calcOpen=function(){ base();
   if(d) d.remove(); d=document.createElement('div'); d.className='ph-sheet'; d.id='hzCalc'; if(!CALC[st.c]) st.c='pista'; document.body.appendChild(d); disegna(); PH.act&&PH.act('calcolatori'); };
 
-// un avviso rosso sta sullo strumento, sotto questa pagina: la pagina si chiude da sola (i valori restano per quando si riapre).
-// Se il pilota ha già tolto quell'avviso toccandolo, la pagina resta aperta.
-{ const al=PH.alert; PH.alert=function(key,level){ const r=al.apply(this,arguments);
-    try{ if(d&&level==='W'){ const a=document.getElementById('phAlert'); if(a&&!a.hidden&&a.dataset.key===key){ d.remove(); d=null; } } }catch(e){} return r; }; }
-
 // ---- tasto in ALTRO: solo se la funzione è accesa e l'interfaccia è quella completa ----
 function tasto(){ const g=document.querySelector('#phMore .ph-more-g'), on=PH.fnOn('calc')&&PH.ui!=='simple'; if(!g) return; let b=document.getElementById('hzCalcBtn');
   if(!on){ if(b) b.remove(); return; } if(b) return;

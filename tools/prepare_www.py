@@ -8,6 +8,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "android" / "www"
 DST = HERE / "www"
+# prima si controlla la partenza, poi si cancella: lanciato per sbaglio (anche solo con «--help») svuotava www/ e poi si fermava
+if not (SRC / "index.html").is_file(): sys.exit(f"manca {SRC}/index.html: www/ non è stata toccata. Uso: prepare_www.py [cartella www della PWA]")
 if DST.exists(): shutil.rmtree(DST)
 DST.mkdir()
 # carta-web.js e sqlite3.* servono solo alla versione web, ma www/ è la stessa per il sito e per l'APK e sw.js li elenca
